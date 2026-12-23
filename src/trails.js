@@ -55,7 +55,10 @@ export function trailMenu({ here, save, close }) {
     if (e.target.closest('[data-x]')) return shut();
     const b = e.target.closest('[data-t]'); if (!b) return; const id = b.dataset.t; if (id === here) return shut();
     const t = byId(id); try { save?.(); } catch { /* it saves itself every few seconds too */ }
-    b.querySelector('.go').textContent = `Off to the ${t.name}…`; location.href = location.hostname === 'tonyispht.github.io' ? `/${t.repo}/` : `https://tonyispht.github.io/${t.repo}/`;
+const go = b.querySelector('.go'), url = `${location.hostname === 'tonyispht.github.io' ? '' : 'https://tonyispht.github.io'}/${t.repo}/`; go.textContent = `Off to the ${t.name}…`;
+    // a trail whose page is not switched on yet says so instead of leading to an error page; offline, the saved copy opens as usual
+    const leave = () => { location.href = url; }; if (!url.startsWith('/')) return leave();
+    const c = new AbortController(), slow = setTimeout(() => c.abort(), 4000); fetch(url, { method: 'HEAD', signal: c.signal }).then((r) => { if (r.status === 404) go.textContent = '🚧 Opening soon'; else leave(); }).catch(leave).finally(() => clearTimeout(slow));
   });
   document.body.appendChild(el); el.querySelector('.t.on')?.focus({ preventScroll: true });
 }
