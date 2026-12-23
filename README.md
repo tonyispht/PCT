@@ -29,3 +29,6 @@ This is a game, not a navigation aid.
 
 ## Credits
 See the in-game menu. Sounds: `assets/snd/credits.json`. Plants, stones and textures partly from Poly Haven and ambientCG (CC0). Bodies come from [MakeHuman](http://www.makehumancommunity.org/) (CC0).
+
+## Hair, clothes and skins
+Made by members of the [MakeHuman community](http://www.makehumancommunity.org/) and shared under CC0 or CC-BY. Who made what: [CREDITS-PEOPLE.md](CREDITS-PEOPLE.md), and in the character creator.
