@@ -3,6 +3,7 @@ import * as L from '../data/logistics.json';
 import * as J from './journey.js';
 import * as U from './supplies.js';
 import * as Gear from './gear.js';
+import { sharedHiker } from './myhiker.js';
 import { gearSheet } from './gearui.js';
 import * as C from './culture.js';
 import { itinerary, toCSV } from './planner.js';
@@ -20,7 +21,6 @@ import { makeRoads } from './roads.js';
 import ROADX from '../data/roads.json';
 import FEAT from '../data/features.json';
 import { meetWild } from './wildmeet.js';
-import { hikerElsewhere } from './trails.js';
 import { DOGS, petWords } from './dog.js';
 import { HIKER_PRESETS, presetById } from './presets.js';
 import { track } from './telemetry.js';
@@ -113,15 +113,16 @@ export function createTrail(G) {
   $('sheet').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-s]'); if (b && sacts[b.dataset.s]) sacts[b.dataset.s](); });
 
   /* ---------- new hike ---------- */
-  let lockMode = null; const elsewhere = hikerElsewhere(TRAIL.id);        // the hiker you made in one of the other trail games
+  let lockMode = null;
   function setup(begin, form = {}) {
     if ('lockMode' in form) lockMode = form.lockMode; if (lockMode) form = { ...form, mode: lockMode };
-    const st = S(), name = form.name || st.name || C.NAMES[Math.floor(Math.random() * C.NAMES.length)];
+    const st = S(), name = form.name || st.name || (!st.ownHiker && sharedHiker()?.name) || C.NAMES[Math.floor(Math.random() * C.NAMES.length)];
     Gear.ensure(st);
     const f = { route: 'nobo', mpd: TRAIL.mpd, days: TRAIL.startDays || 3, mode: st.mode || 'challenge', kind: st.type || 'hiker', cash: st.cash0 ?? 1500, ...form };
     sheet(`<h2>${lockMode === 'peaceful' ? 'Plan your peaceful walk' : lockMode === 'challenge' ? 'Plan your real hike' : 'Plan your thru-hike'}</h2>
+      <button class="swap" data-trails aria-label="Change trail">🧭 <b>${TRAIL.name}</b> <span>Change trail ▾</span></button>
       <label class="opt"><span>Trail name</span><span><input id="su_name" maxlength="18" value="${esc(name)}"> <button data-s="dice" title="Another name">🎲</button></span></label>
-      ${BACKEND ? '<p style="font-size:11.5px;opacity:.65;margin:-2px 0 6px">Your trail name and stats show on the public leaderboard (you can hide yourself from the menu).</p>' : ''}${elsewhere ? `<p style="margin:0 0 6px"><button data-s="bring" style="width:100%">🧭 Bring ${esc(elsewhere.name)} over from the ${esc(elsewhere.trail)}</button></p>` : ''}
+      ${BACKEND ? '<p style="font-size:11.5px;opacity:.65;margin:-2px 0 6px">Your trail name and stats show on the public leaderboard (you can hide yourself from the menu).</p>' : ''}
       <label class="opt"><span>Quick start hiker</span><select id="su_pre"><option value="">Choose a ready-made hiker (or build your own below)</option>${HIKER_PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
       <p id="su_preNote" class="note hidden"></p>
       <label class="opt"><span>Direction</span><select id="su_route">${Object.entries(J.ROUTES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -133,6 +134,7 @@ export function createTrail(G) {
       <label class="opt" id="su_mpdrow"><span>Calendar pace</span><select id="su_mpd">${[8, 10, 12, 14, 16, 18, 19, 20, 22, 25, 30].map((n) => `<option value="${n}"${n === TRAIL.mpd ? ' selected' : ''}>${n} miles a day</option>`).join('')}</select></label>
       <p id="su_fkt" class="note hidden">${TX.fktSetup}</p>
       <button data-s="look" style="width:100%;margin-bottom:6px">👤 Your hiker: looks, clothes and tattoos</button>
+      <p style="font-size:11.5px;opacity:.65;margin:-2px 0 6px">${st.ownHiker ? 'This hiker walks only this trail. You can change that in the hiker screen.' : 'Your hiker comes with you on all four trails: make it once, change it anywhere.'}</p>
       <button data-s="gear" style="width:100%">🎒 Choose your gear · ${Gear.totals(st).lb.toFixed(1)} lb · $${Math.round(Gear.totals(st).cost).toLocaleString()}</button>
       <p id="su_warn" class="warn"></p>
       <p>The season, daylight and weather follow your start date and calendar pace. Carry as much or as little as you like.</p>
@@ -149,7 +151,7 @@ export function createTrail(G) {
       track('preset', { id: pp.id });
       st.look = JSON.parse(JSON.stringify(pp.look)); st.look.pack ||= {}; st.look.tattoos ||= [];
       if (pp.gear) { Gear.preset(st, pp.gear); st.water = st.waterCap; }
-      G.ensurePlayer?.(); G.save?.();
+      G.keepHiker?.(); G.ensurePlayer?.(); G.save?.();
       setup(begin, { ...val(), name: $('su_name').value, days: f.days, preset: pp.id, dog: pp.dog || 'none', kind: pp.kind || 'hiker', mode: lockMode || pp.mode || $('su_mode').value });
     };
     $('su_route').value = f.route; $('su_mpd').value = f.mpd > 30 && f.kind === 'fkt' ? TRAIL.mpd : f.mpd; $('su_mode').value = f.mode; $('su_kind').value = f.kind; $('su_cash').value = f.cash; kindUi(); if (f.start) $('su_date').value = f.start;
@@ -160,7 +162,6 @@ export function createTrail(G) {
       st.mode = keep.mode; gearSheet(st, (html) => (sheet(html), sacts), { mode: keep.mode, days: keep.days, onDays: (d) => { keep.days = d; }, onClose: () => setup(begin, keep) });
     };
     sacts.look = () => { const keep = { ...val(), name: $('su_name').value, days: f.days }; closeSheet(); G.creator(() => setup(begin, keep)); };
-    sacts.bring = () => { st.look = JSON.parse(JSON.stringify(elsewhere.look)); st.look.pack ||= {}; st.look.tattoos ||= []; G.ensurePlayer?.(); setup(begin, { ...val(), name: elsewhere.name, days: f.days, preset: '' }); G.toast(`${elsewhere.name} is here`, 'the same hiker, a new trail', 4); };
     sacts.dice = () => { $('su_name').value = C.NAMES[Math.floor(Math.random() * C.NAMES.length)]; };
     sacts.go = () => {
       const v = val(), t = S();
@@ -169,7 +170,7 @@ export function createTrail(G) {
       if (kind === 'fkt') { Gear.preset(t, 'fkt'); t.look = fktLook(t.look); t.fkt = { t0: 0 }; t.hikerSec = 0; t.fktStop = 0; t.food = 4; }
       t.water = t.waterCap; if (kind !== 'fkt') t.food = f.days * 2;
       t.dog = dog && dog !== 'none' ? { kind: dog } : null; t.dogOut = false;
-      closeSheet();
+      G.shareName?.(); closeSheet();
       note(`${t.name}${kind === 'fkt' ? ', a fastest-known-time runner,' : ''} set out ${v.route === 'sobo' ? `from ${TRAIL.north.name}, heading south` : v.route === 'flip' ? `north from ${TRAIL.flip.name}` : `north from ${TRAIL.south.name}`}.`);
       begin();
     };
