@@ -1,0 +1,12 @@
+{
+ "NAME": "Pacific Crest Trail",
+ "SHORT": "PCT",
+ "TITLE": "PACIFIC CREST<br>TRAIL",
+ "SOUTH": "Campo, CA",
+ "NORTH": "Canada",
+ "TOTAL": "2655.8",
+ "HARD": "desert heat, snow on the passes, thunder",
+ "BLURB": "2,655.8 miles from the Mexican border to Canada, over the desert, the High Sierra and the Cascades. The real path, real mountains, real camps, real distances.",
+ "DESC": "Walk all 2,655.8 miles of the Pacific Crest Trail, Mexico to Canada.",
+ "CREDITS": "Trail line and mile markers: Pacific Crest Trail Association. Campsites, water and road notes: Halfmile's PCT survey, with quiet spots added in the gaps. Ground: USGS 1 m lidar, true to scale, with USGS 3DEP and Terrain Tiles farther out. Trees: canopy heights (Meta and World Resources Institute, CC BY 4.0), aerial photos (USDA NAIP), vegetation and species maps (LANDFIRE, US Forest Service). Horizon pictures: USGS and EOX Sentinel-2 cloudless. Streams: USGS National Hydrography. Fires: National Interagency Fire Center. Roads: Overture Maps, © OpenStreetMap contributors. Place names: USGS GNIS. Plants, stones and textures partly from Poly Haven and ambientCG (CC0). Hikers, prices and logbook entries are made up. A game, not a navigation aid."
+}

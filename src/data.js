@@ -1,0 +1,68 @@
+// Real trail data: the official centerline and mile markers (PCTA / CDTC), and the lidar land in src/land.js.
+import META from '../data/trail.json';
+import FEAT from '../data/features.json';
+import * as LAND from './land.js';
+META.shelters = META.camps || []; META.landmarks ||= []; META.vistas ||= [];      // the engine calls every camp a shelter
+export { META, FEAT };
+export const MI = 1609.344;
+export const TOTAL_M = META.total * MI;
+
+async function gunzip(b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const s = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+let LAT, LON, ELE;
+export async function loadData(B) {
+  const path = await gunzip(B.path);
+  // one point every META.step (5) metres: second differences of latitude, longitude (1e-6 degrees) and height (5 cm)
+  const n = META.n; LAT = new Float64Array(n); LON = new Float64Array(n); ELE = new Float32Array(n);
+  [LAT, LON, ELE].forEach((A, q) => { const o = q * 2 * n, k = q === 2 ? 20 : 1e6; let v = META.base[q], d = 0; for (let i = 0; i < n; i++) { const z = path[o + i] | (path[o + n + i] << 8); d += (z >>> 1) ^ -(z & 1); v += d; A[i] = v / k; } });
+}
+
+const idx = (s) => Math.max(0, Math.min(META.n - 1.001, s / META.step));
+function cr(A, s) { // Catmull-Rom
+  const x = idx(s), i = Math.floor(x), t = x - i, n = META.n - 1;
+  const p0 = A[Math.max(0, i - 1)], p1 = A[i], p2 = A[Math.min(n, i + 1)], p3 = A[Math.min(n, i + 2)];
+  return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+}
+export const latAt = (s) => cr(LAT, s);
+export const lonAt = (s) => cr(LON, s);
+export const eleAt = (s) => cr(ELE, s);
+export const gradeAt = (s) => (eleAt(s + 15) - eleAt(s - 15)) / 30;
+
+// Heights are drawn true to scale: the height of the scene is the real elevation in metres.
+export const VEX = 1;
+export const rY = (e) => e;             // true elevation -> scene height
+export const trueY = (y) => y;          // scene height -> true elevation
+let here = 0;                           // elevation of the trail where the hiker is: what the land falls back on where nothing is loaded
+const farRaw = (lat, lon) => { let h = LAND.farH(lat, lon); if (h === h) return h; h = LAND.hzH(lat, lon); return h === h ? h : here; };
+export function demNear(lat, lon) { const h = LAND.midH(lat, lon); return h === h ? h : farRaw(lat, lon); }
+// the 3 m lidar ground beside the trail (NaN away from it)
+export const demFine = (lat, lon) => LAND.fineH(lat, lon);
+export const demFar = farRaw;
+
+// Local flat frame in metres: x east, z south, y elevation
+export const frame = { lat0: 36, lon0: -118, kx: 90000, kz: 110950, id: 0 };
+export function setFrame(s) {
+  frame.lat0 = latAt(s); frame.lon0 = lonAt(s);
+  frame.kx = 111320 * Math.cos(frame.lat0 * Math.PI / 180);
+  here = eleAt(s);
+  frame.id++;
+}
+export const latOf = (z) => frame.lat0 - z / frame.kz;
+export const lonOf = (x) => frame.lon0 + x / frame.kx;
+export function pathPos(s, out) {
+  out.x = (lonAt(s) - frame.lon0) * frame.kx;
+  out.z = -(latAt(s) - frame.lat0) * frame.kz;
+  out.y = eleAt(s);
+  return out;
+}
+
+export function stateAt(mi) {
+  let s = META.states[0][1];
+  for (const [m, st] of META.states) if (mi >= m) s = st; else break;
+  return s;
+}

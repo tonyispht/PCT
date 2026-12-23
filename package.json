@@ -1,0 +1,23 @@
+{
+  "name": "pct",
+  "version": "1.0.0",
+  "description": "First-person Pacific Crest Trail hiking game",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "PREVIEW=1 node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tonyispht/PCT.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tonyispht/PCT/issues"
+  },
+  "homepage": "https://github.com/tonyispht/PCT#readme",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "private": true,
+  "type": "module"
+}

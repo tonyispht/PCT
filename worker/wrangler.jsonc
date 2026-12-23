@@ -1,0 +1,12 @@
+// NOT DEPLOYED YET. Before the first deploy: npx wrangler d1 create pacific-crest-trail-db, put its id below, then set BACKEND = true in src/util.js and rebuild.
+// npx wrangler deploy  (from this folder). The secret SALT is set once with: npx wrangler secret put SALT
+{
+  "name": "pacific-crest-trail",
+  "main": "trail.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "TRAIL", "class_name": "TrailRoom" }] },
+  "d1_databases": [{ "binding": "DB", "database_name": "pacific-crest-trail-db", "database_id": "PUT-THE-NEW-DATABASE-ID-HERE" }],
+  "services": [{ "binding": "SHOWCASE", "service": "ai-showcase-api" }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TrailRoom"] }]
+}
