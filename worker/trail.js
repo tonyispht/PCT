@@ -90,7 +90,7 @@ export default {
       let b; try { b = JSON.parse((await req.text()).slice(0, 1500)); } catch { return json({ error: 'bad request' }, o, 400); }
       if (req.method === 'DELETE') return (await isOwner(req, env)) ? json(await log.wipe(+b.id), o) : json({ error: 'owner only' }, o, 403);
       if (b.report) return json(await log.report(+b.report, String(b.who || '').slice(0, 64)), o);
-      const text = String(b.text || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 140), m = +b.m; if (!text || !Number.isFinite(m) || m < 0 || m > 1112) return json({ error: 'bad request' }, o, 400);
+      const text = String(b.text || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 140), m = +b.m; if (!text || !Number.isFinite(m) || m < 0 || m > 2656) return json({ error: 'bad request' }, o, 400);
       const no = badEntry(text); return no ? json({ error: no }, o) : json(await log.sign(Math.round(m * 10) / 10, cleanName(b.name), text, String(b.who || '').slice(0, 64), ip), o);
     }
     return json({ error: 'not found' }, o, 404);
@@ -109,7 +109,7 @@ export class TrailRoom extends DurableObject {
   entries(m) { return this.ctx.storage.sql.exec('SELECT id, name, text, at FROM log WHERE m = ? AND reports < 2 ORDER BY id DESC LIMIT 30', Math.round(m * 10) / 10).toArray(); }
   recent() { return this.ctx.storage.sql.exec('SELECT id, m, name, text, at, reports FROM log ORDER BY id DESC LIMIT 200').toArray(); }
   async sign(m, name, text, who, ip) {
-    if (who.length < 16) return { error: 'bad request' }; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ft-log|' + who)))].slice(0, 10).map((x) => x.toString(16).padStart(2, '0')).join(''), day = Date.now() - 864e5, q = this.ctx.storage.sql;
+    if (who.length < 16) return { error: 'bad request' }; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pct-log|' + who)))].slice(0, 10).map((x) => x.toString(16).padStart(2, '0')).join(''), day = Date.now() - 864e5, q = this.ctx.storage.sql;
     if (q.exec('SELECT COUNT(*) n FROM log WHERE who = ? AND at > ?', h, day).one().n >= 15) return { error: 'That is a lot of ink for one day. Try again tomorrow.' };
     if (q.exec('SELECT COUNT(*) n FROM log WHERE who = ? AND m = ? AND at > ?', h, m, day).one().n >= 2) return { error: 'You already signed this one today.' };
     q.exec('INSERT INTO log (m, name, text, who, at) VALUES (?, ?, ?, ?, ?)', m, name, text, h, Date.now()); q.exec('DELETE FROM log WHERE m = ? AND id NOT IN (SELECT id FROM log WHERE m = ? ORDER BY id DESC LIMIT 200)', m, m); return { ok: true };
@@ -162,25 +162,25 @@ export class TrailRoom extends DurableObject {
       me.vv = Math.round(num(m.v, 1, 9)); me.hm = Math.round(num(m.q, 0, 3));
       if (m.z) {                                          // only the owner may watch
         if (me.n || !(await ownerKey(String(m.k || ''), this.env))) { this.send(ws, { t: 'no' }); return; }
-        me.n = '~'; me.z = 1; me.own = 1; me.f = String(m.z).slice(0, 8); me.s = num(m.s, 0, 4e6); me.g = ''; me.r = Date.now(); this.keep(ws, me); this.send(ws, { t: 'w', id: me.id, name: '' }); this.roster(ws, me); return;
+        me.n = '~'; me.z = 1; me.own = 1; me.f = String(m.z).slice(0, 8); me.s = num(m.s, 0, 5e6); me.g = ''; me.r = Date.now(); this.keep(ws, me); this.send(ws, { t: 'w', id: me.id, name: '' }); this.roster(ws, me); return;
       }
       if (m.b) {                                          // only the owner may be an animal: the key is checked with the showcase worker, never stored
         const kind = /^[a-z]{2,12}$/.test(String(m.b)) ? String(m.b) : '', ok = kind && !me.n && (await ownerKey(String(m.k || ''), this.env)); if (!ok) { this.send(ws, { t: 'no' }); return; }
-        me.n = '~'; me.own = 1; me.b = kind; me.s = num(m.s, 0, 4e6); me.d = 1; me.g = ''; me.o = num(m.o, -300, 300); me.y = num(m.y, -7, 7); me.r = Date.now(); this.keep(ws, me); this.send(ws, { t: 'w', id: me.id, name: '' }); this.roster(ws, me); for (const [w, a] of this.others(ws, me)) this.send(w, { t: 'p', p: [this.pub(me, a)] }); return;
+        me.n = '~'; me.own = 1; me.b = kind; me.s = num(m.s, 0, 5e6); me.d = 1; me.g = ''; me.o = num(m.o, -300, 300); me.y = num(m.y, -7, 7); me.r = Date.now(); this.keep(ws, me); this.send(ws, { t: 'w', id: me.id, name: '' }); this.roster(ws, me); for (const [w, a] of this.others(ws, me)) this.send(w, { t: 'p', p: [this.pub(me, a)] }); return;
       }
-      if (me.b) return; me.n = cleanName(m.name); me.s = num(m.s, 0, 4e6); me.d = +m.d < 0 ? -1 : 1; me.g = code(m.g); me.r = now; const look = JSON.stringify(m.look || {}); if (look.length < 8000) this.ctx.storage.sql.exec('INSERT OR REPLACE INTO looks VALUES (?, ?)', me.id, look);
+      if (me.b) return; me.n = cleanName(m.name); me.s = num(m.s, 0, 5e6); me.d = +m.d < 0 ? -1 : 1; me.g = code(m.g); me.r = now; const look = JSON.stringify(m.look || {}); if (look.length < 8000) this.ctx.storage.sql.exec('INSERT OR REPLACE INTO looks VALUES (?, ?)', me.id, look);
       this.keep(ws, me); this.send(ws, { t: 'w', id: me.id, name: me.n }); this.roster(ws, me); for (const [w, a] of this.others(ws, me)) this.send(w, { t: 'p', p: [this.pub(me, a)] }); return;
     }
     if (!me.n) return;
     if (m.t === 'zoo' && Array.isArray(m.l)) {            // the owner's animals: at most 6, checked once per connection
       if (!me.own) { if (!(await ownerKey(String(m.k || ''), this.env))) { this.send(ws, { t: 'nozoo' }); return; } me.own = 1; }
-      me.pz ||= crypto.randomUUID().slice(0, 6) + '-'; const was = (me.l || []).map((q) => q[0]); me.l = m.l.slice(0, 6).filter((q) => Array.isArray(q) && /^[a-z]{2,12}$/.test(String(q[1]))).map((q) => [Math.round(num(q[0], 0, 9999)), String(q[1]), Math.round(num(q[2], 0, 4e6) * 10) / 10, Math.round(num(q[3], -300, 300) * 10) / 10, Math.round(num(q[4], -7, 7) * 100) / 100, Math.round(num(q[5], 0, 40) * 100) / 100, Math.round(num(q[6], 0, 9))]); this.keep(ws, me);
+      me.pz ||= crypto.randomUUID().slice(0, 6) + '-'; const was = (me.l || []).map((q) => q[0]); me.l = m.l.slice(0, 6).filter((q) => Array.isArray(q) && /^[a-z]{2,12}$/.test(String(q[1]))).map((q) => [Math.round(num(q[0], 0, 9999)), String(q[1]), Math.round(num(q[2], 0, 5e6) * 10) / 10, Math.round(num(q[3], -300, 300) * 10) / 10, Math.round(num(q[4], -7, 7) * 100) / 100, Math.round(num(q[5], 0, 40) * 100) / 100, Math.round(num(q[6], 0, 9))]); this.keep(ws, me);
       const ps = this.pets(me), gone = was.filter((n) => !me.l.some((q) => q[0] === n)); for (const w of this.ctx.getWebSockets()) { if (w === ws) continue; const a = this.at(w); if (!a?.n || !(a.vv >= 2)) continue; const p = ps.filter((q) => Math.abs(q[2] - a.s) < NEAR); if (p.length) this.send(w, { t: 'p', p }); for (const n of gone) this.send(w, { t: 'x', id: me.pz + n }); } return;
     }
     if (m.t === 'za') { const q = (me.l || []).find((x) => x[0] === +m.n); this.keep(ws, me); if (q) for (const w of this.ctx.getWebSockets()) { const a = w !== ws && this.at(w); if (a?.n && a.vv >= 2 && Math.abs(a.s - q[2]) < NEAR) this.send(w, { t: 'a', id: me.pz + q[0], k: Math.round(num(m.k, 0, 9)) }); } return; }
     if (me.z && m.t !== 'p' && m.t !== 'need') return;      // watching is silent: no talk, waves or groups
     if (m.t === 'p') {
-      me.s = num(m.s, 0, 4e6); me.d = +m.d < 0 ? -1 : 1; me.v = Math.round(num(m.v, 0, 40) * 100) / 100; me.st = Math.round(num(m.st, 0, 9)); if (m.q) me.hm = Math.round(num(m.q, 0, 3)); if (me.z && m.f && String(m.f) !== me.f) { me.f = String(m.f).slice(0, 8); me.r = 0; } if (me.b) { me.o = Math.round(num(m.o, -300, 300) * 10) / 10; me.y = Math.round(num(m.y, -7, 7) * 100) / 100; } const due = now - me.r > 20000; if (due) me.r = now; this.keep(ws, me);
+      me.s = num(m.s, 0, 5e6); me.d = +m.d < 0 ? -1 : 1; me.v = Math.round(num(m.v, 0, 40) * 100) / 100; me.st = Math.round(num(m.st, 0, 9)); if (m.q) me.hm = Math.round(num(m.q, 0, 3)); if (me.z && m.f && String(m.f) !== me.f) { me.f = String(m.f).slice(0, 8); me.r = 0; } if (me.b) { me.o = Math.round(num(m.o, -300, 300) * 10) / 10; me.y = Math.round(num(m.y, -7, 7) * 100) / 100; } const due = now - me.r > 20000; if (due) me.r = now; this.keep(ws, me);
       for (const [w, a] of this.others(ws, me)) this.send(w, { t: 'p', p: [this.pub(me, a)] }); if (due) this.roster(ws, me); return;
     }
     if (me.b) { if (m.t === 'a') { const k = Math.round(num(m.k, 0, 9)); for (const [w] of this.others(ws, me)) this.send(w, { t: 'a', id: me.id, k }); this.keep(ws, me); } else if (m.t !== 'need') return; }      // an animal has no looks, groups or waves

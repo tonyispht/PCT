@@ -9,7 +9,7 @@ import { TRAIL } from './trail/config.js';
 export const KEY = TRAIL.id + '-', TAG = KEY.replace('-', '');
 // The leaderboard, visitor counts, statistics and the shared trail need this game's own Cloudflare Worker (worker/). Until it is deployed this stays false,
 // and everything that needs a server is left out of the game.
-export const BACKEND = false, SERVER = `https://${TRAIL.worker}.tonyispht.workers.dev`;
+export const BACKEND = true, SERVER = `https://${TRAIL.worker}.tonyispht.workers.dev`;
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {

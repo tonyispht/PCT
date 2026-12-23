@@ -32,7 +32,8 @@ Owner: tonyispht. Repo: https://github.com/tonyispht/PCT Playable: https://tonyi
 Built by a pipeline outside the repo from the official line, USGS lidar, 3DEP, NHD, LANDFIRE and USFS species maps, canopy heights, NAIP, NIFC fires, Overture/OSM roads and GNIS names. `data/trail.json` (camps, landmarks, vistas), `logistics.json` (towns; water `[mile, name, source, creek, flow 0 dry 1 seasonal 2 sure, m off]`), `features.json` (bridges, creeks, tread), `roads.json`.
 
 ## Server
-`worker/` is ready but NOT deployed: leaderboard, visitor counts, dashboard, shared trail and talk are switched off (`BACKEND = false` in `src/util.js`). Steps are at the top of `worker/wrangler.jsonc`. Never point this game at another game's worker or site id.
+Live since 2026-12-23. Worker `pacific-crest-trail` (`worker/trail.js` rooms, talk, registers, tracker; `worker/stats.js` `/api/*` visits, pings, events, dashboard, leaderboard), D1 `pacific-crest-trail-db`, Durable Object `TrailRoom`, secret `SALT`, service binding `SHOWCASE` to `ai-showcase-api` (only checks the owner's admin key). Site id `pct`. `BACKEND` in `src/util.js` switches it all. Limits tied to the trail's length: `TRAIL` and `FASTEST` in stats.js, `m >` and the `5e6` metres in trail.js. Changing `worker/` needs a deploy. Never point this game at another game's worker or site id.
+Owner tools need `adminKey` in localStorage (shared by all games on tonyispht.github.io): corner chip, dashboard (Shift+D), `dashboard.html`, animal mode, watch and spawn, reported talk.
 
 ## Test
 `index.html?test` exposes `window.__game` (`at(mile,{hour,yaw,weather})`, `landIn()`, `run(sec)`, `walk(true)`, `trail.fire(point)`, `trail.openTown(e)`, `wildlife.force(yaw, kind)`, `smallWild.add(...)`); `&q=low|med|high|ultra`. `window.__cam = {eye, at}` overrides the camera. Headless Chrome with `--use-angle=swiftshader` renders it.
