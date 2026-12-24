@@ -7,7 +7,8 @@ import * as D from './data.js';
 import { atmo, ATM } from './sky.js';
 import { groundH, waterAt, pads } from './world.js';
 import { rng, smooth, clamp } from './util.js';
-import { Kit, mats, win, privy, sleepingBag, backpack, foodBag, poles, makeFire, tentAt } from './build.js';
+import { Kit, mats, win, privy, sleepingBag, backpack, foodBag, poles, makeFire } from './build.js';
+import { drawBed, bedMats } from './bed.js';
 import { TRAIL } from './trail/config.js';
 import * as LOG from '../data/logistics.json';
 
@@ -173,7 +174,7 @@ export function buildShelter(scene, W, sh, dir = 1, opt = {}) {   // dir: -1 whe
   if (!allowed) { fire.children.forEach((c) => { if (c.isMesh) c.visible = false; }); F.light.color.set(0xffe2b8); }
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff0d0 })); lamp.position.y = 0.2; lamp.visible = false; fire.add(lamp);
   // your own bed for the night: put up when you stay, struck in the morning
-  const mine = new THREE.Group(); { const Q = new Kit(Math.round(sh.m * 7) + 2); if (opt.tent === 'none') sleepingBag(Q, 0x3f6f96, 0, 0, 0); else tentAt(Q, opt.color || 0xc8742a, opt.tent === 'tarp' ? 1 : 0); if (opt.tent === 'none') backpack(Q, 0x35506a, 0.62, 0.1, -0.5, 0.4, -0.2); Q.build(mats(), mine); } mine.position.set(style === 'own' ? 0 : -3.1, 0, style === 'own' ? -0.4 : -1.5); mine.rotation.y = style === 'own' ? 0 : 0.75; mine.visible = !!opt.pitched; G.add(mine);
+  const mine = new THREE.Group(); { const Q = new Kit(Math.round(sh.m * 7) + 2); drawBed(Q, opt.bed, opt.bed.kind === 'hammock' ? 'tent' : opt.bed.kind); Q.build(bedMats(), mine); } mine.position.set(style === 'own' ? 0 : -3.1, 0, style === 'own' ? -0.4 : -1.5); mine.rotation.y = style === 'own' ? 0 : 0.75; mine.visible = !!opt.pitched; G.add(mine);
   scene.add(G); G.updateMatrixWorld(true);
   { const w = mine.getWorldPosition(new THREE.Vector3()); mine.position.y += groundH(w.x, w.z) - w.y; }
 
