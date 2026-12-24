@@ -28,3 +28,7 @@ export const SMALL = (c, { day, low, warm, dryAir, out }) => {
 };
 export const FROGS = ['chorus', 'toad'];
 export const MARMOT = (mi) => (mi > 2270 ? 'hoary' : '');
+// birds of prey, ravens and owls (src/raptors.js): circling overhead, and sitting on a branch by the path. c as above
+export const BIRDS_SKY = (c) => { const fair = (1 - Math.min(1, c.rain * 2)) * (1 - c.night), summer = c.month > 2 && c.month < 9.5 ? 1 : 0.1, D = dry(c.bio) || brush(c.bio), north = c.mi > 1690 ? 1 : 0; return { redtail: fair * (D ? 0.65 : 0.45), vulture: fair * 0.5 * summer * (1 - 0.6 * north), golden: fair * (D || c.high ? 0.22 : 0.08), eagle: fair * (north ? 0.22 : c.mi > 1370 ? 0.15 : 0.04), raven: fair * (0.35 + 0.25 * c.high), peregrine: fair * 0.08 }; };
+export const BIRDS_TREE = (c) => { const day = 1 - c.night; return { greathorn: c.night * 0.7, barred: c.night * (c.mi > 1700 && woods(c.bio) ? 0.5 : 0), barnowl: c.night * (c.mi < 1690 && !c.high && (dry(c.bio) || brush(c.bio)) ? 0.2 : 0), raven: day * 0.4, redtail: day * (c.high ? 0.04 : 0.15) }; };
+export const BIRD_FACT = { barred: 'an eastern owl that spread across Canada and down the Cascades' };

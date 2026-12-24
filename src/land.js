@@ -119,6 +119,17 @@ export function waterK(lat, lon) {
   const a = w(x, y), b = w(x + 1, y), c = w(x, y + 1), d = w(x + 1, y + 1); return a + b + c + d ? (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy : 0;
 }
 export const farCover = (lat, lon) => cell(far, GT, GLA, GLO, lat, lon, 'k');
+// the ground's colour out there, read from the picture of the land from the air (only made readable once somebody flies that far)
+export function rgbFar(lat, lon, out) {
+  const u = lon / FARX, v = lat / FARY, x = Math.floor(u), y = Math.floor(v), F = farF.get(x + '_' + y); if (!F?.pic) return null;
+  if (!F.px) { const c = document.createElement('canvas'); c.width = F.pic.width; c.height = F.pic.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(F.pic, 0, 0); F.pw = c.width; F.ph = c.height; F.px = g.getImageData(0, 0, c.width, c.height).data; }
+  const gx = Math.max(0, Math.min(F.pw - 1.001, (u - x) * F.pw - 0.5)), gy = Math.max(0, Math.min(F.ph - 1.001, (1 - (v - y)) * F.ph - 0.5)), i = Math.floor(gx), j = Math.floor(gy), a = gx - i, b = gy - j, o = (j * F.pw + i) * 4, w = F.pw * 4, P = F.px;
+  for (let c = 0; c < 3; c++) out[c] = (P[o + c] * (1 - a) + P[o + 4 + c] * a) * (1 - b) + (P[o + w + c] * (1 - a) + P[o + w + 4 + c] * a) * b; return out;
+}
+// what grows beyond the 22 m cells, from the 110 m map (birds fly there): habitat number, or -1 where nothing is known; and about how tall its trees are
+export const farHab = (lat, lon) => { const v = farCover(lat, lon); return v < 0 ? -1 : v & 63; };
+const TALLS = { pj: 4, oak: 8, ponderosa: 18, mixedcon: 22, redfir: 24, sierralodge: 14, mtnhem: 15, rainforest: 30, eastcasc: 19, lodgepole: 14, sprucefir: 15, parkland: 6, dougfir: 20, aspen: 12, limber: 7 };
+export const farCanopy = (h, lat, lon) => { const t = TALLS[HAB[h]] || 0; return t && t * (0.85 + 0.25 * Math.sin(lat * 900) * Math.cos(lon * 700)); };
 const small = (lat, lon) => { const gx = lon / (FT * FLO), gy = lat / (FT * FLA), x = Math.floor(gx), y = Math.floor(gy), t = fine.get(K(x, y)); return t ? [t, Math.floor((gy - y) * 8) * 8 + Math.floor((gx - x) * 8)] : null; };
 // ground right beside the trail: class (0 woods 1 grass 2 bare or rock 3 water 4 shrubs) * 32 + canopy height (woods) or how much of it plants cover (0..31), or -1
 export function ground(lat, lon) { const v = small(lat, lon); return v ? v[0].c[v[1]] : -1; }

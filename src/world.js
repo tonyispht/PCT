@@ -121,9 +121,13 @@ const BRUSH = LAND.HAB.map((n) => ({ creosote: 0.9, mojave: 0.9, chihua: 0.9, sa
 // fills c (3 linear colours) and returns [how wooded, how brushy] for a spot of the 22 m land
 const LC = [0, 0, 0], LF = [0, 0];
 function landColor(lat, lon) {
-  const k = LAND.cover(lat, lon); if (k === LAND.H.water) { LC[0] = 0.03; LC[1] = 0.055; LC[2] = 0.07; LF[0] = LF[1] = 0; return; }
-  if (!LAND.rgbAt(lat, lon, RGB)) { RGB[0] = 120; RGB[1] = 116; RGB[2] = 98; } LC[0] = lin(RGB[0]) * 0.92; LC[1] = lin(RGB[1]) * 0.92; LC[2] = lin(RGB[2]) * 0.92;
-  if (k < 0) { LF[0] = 0; LF[1] = 0.2; return; } const t = LAND.canopy(lat, lon); LF[0] = WOODS[k] * (t >= 3 ? 1 : t >= 1 ? 0.45 : 0.12); LF[1] = BRUSH[k] * (1 - LF[0]);
+  let k = LAND.cover(lat, lon); const out = k < 0; if (out) k = LAND.farHab(lat, lon); if (k === LAND.H.water) { LC[0] = 0.03; LC[1] = 0.055; LC[2] = 0.07; LF[0] = LF[1] = 0; return; }
+  if (!(out ? LAND.rgbFar : LAND.rgbAt)(lat, lon, RGB)) { RGB[0] = 120; RGB[1] = 116; RGB[2] = 98; } LC[0] = lin(RGB[0]) * 0.92; LC[1] = lin(RGB[1]) * 0.92; LC[2] = lin(RGB[2]) * 0.92;
+  if (k < 0) { LF[0] = 0; LF[1] = 0.2; return; } if (out) {      // 110 m cells: blended into each other, or the edge of the woods runs in squares
+    const u = lat / LAND.GLA - 0.5, v = lon / LAND.GLO - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b; let w = 0, s = 0; for (let i = 0; i < 4; i++) { const q = LAND.farHab((a + (i & 1) + 0.5) * LAND.GLA, (b + (i >> 1) + 0.5) * LAND.GLO), m = (i & 1 ? f : 1 - f) * (i >> 1 ? g : 1 - g); if (q >= 0) { w += WOODS[q] * m; s += BRUSH[q] * m; } }
+    LF[0] = w; LF[1] = s * (1 - w); return;
+  }
+  const t = LAND.canopy(lat, lon); LF[0] = WOODS[k] * (t >= 3 ? 1 : t >= 1 ? 0.45 : 0.12); LF[1] = BRUSH[k] * (1 - LF[0]);
 }
 
 function gridGeo(n) {
@@ -323,12 +327,20 @@ export class World {
     if (!L.length) return null; L.sort((a, b) => a[0] - b[0]); const [d, p, i] = L[Math.min(L.length - 1, seed)], k = p.k; k.tr ??= trunkR(this.species[k.name].v[k.v]); return k.tr ? { x: p.w[i * WS], z: p.w[i * WS + 2], y: p.m[i * 16 + 13], r: k.tr * p.w[i * WS + 4], h: k.h * p.w[i * WS + 5], d } : null;
   }
 
+  // branches a bird could land on within r metres: { x, y, z (on the bark), r (half its thickness), yaw (the way the limb runs), top (the tip of a tree) }. Only trees that are really standing there
+  perches(x, z, r) {
+    const L = [], p = V3; for (const c of this.chunks.values()) { if (Math.abs((c.cx + 0.5) * CH - x) > CH + r || Math.abs((c.cz + 0.5) * CH - z) > CH + r) continue;
+      for (const g of c.packed || []) { const P = this.species[g.k.name].v[g.k.v].perch; if (!P?.length) continue; for (let i = 0; i < g.n; i++) { if (Math.hypot(g.w[i * WS] - x, g.w[i * WS + 2] - z) > r + g.k.reach) continue; M4.fromArray(g.m, i * 16); const s = g.w[i * WS + 4], yaw = Math.atan2(g.m[i * 16 + 8], g.m[i * 16 + 10]); for (const q of P) { p.set(q.x, q.y, q.z).applyMatrix4(M4); if (Math.hypot(p.x - x, p.z - z) < r) L.push({ x: p.x, y: p.y, z: p.z, r: q.r * s, yaw: yaw + q.a, top: q.top || 0 }); } } } }
+    return L;
+  }
+
   // The woods away from the mapped strip along the trail: one possible tree to every 4 m square, always the same one whoever asks: the grown woods round
   // you, the ring of pictures beyond and the hillsides behind. rho (0..1) = its rank: far off, high ranks are left out first
   wild(i, j, far = 0) {
     const rk = hash2(i + 8, j + 1), most = 0.72 * Math.min(1, this.q.density + 0.1); if (rk > most || (far && far > thinAt(rk / most))) return null;
-    const x = (i + hash2(i, j)) * WILD, z = (j + hash2(j, i + 7)) * WILD, la = D.latOf(z), lo = D.lonOf(x), cp = LAND.canopy(la, lo); if (cp < 2) return null;
-    const dn = LAND.density(la, lo), hb = LAND.cover(la, lo), p = (HABS[hb]?.woods ? 0.22 + dn * 0.5 : 0.1 + dn * 0.2) * Math.min(1, this.q.density + 0.1); if (rk > p) return null;
+    const x = (i + hash2(i, j)) * WILD, z = (j + hash2(j, i + 7)) * WILD, la = D.latOf(z), lo = D.lonOf(x); let cp = LAND.canopy(la, lo), dn = LAND.density(la, lo), hb = LAND.cover(la, lo);
+    if (cp < 0 && (hb = LAND.farHab(la, lo)) >= 0) { cp = LAND.farCanopy(hb, la, lo); dn = 0.47; }           // beyond the 22 m cells (a bird has flown there): from the 110 m map
+    if (cp < 2) return null; const p = (HABS[hb]?.woods ? 0.22 + dn * 0.5 : 0.1 + dn * 0.2) * Math.min(1, this.q.density + 0.1); if (rk > p) return null;
     return { x, z, cp, rho: rk / p, rnd: rng((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0) };
   }
   // what grows round here, by the nearest mile of trail (kept for each 96 m square, so it never changes while you walk)
@@ -362,14 +374,14 @@ export class World {
       P[k * 3] = x; P[k * 3 + 1] = h; P[k * 3 + 2] = z;
       trail[k] = d > 50 ? 50 : d * info.side;
       const hx = groundH(x + 1.5, z) - h, hz = groundH(x, z + 1.5) - h, slope = Math.hypot(hx, hz) / 1.5, n = noise2(x * 0.05, z * 0.05);
-      const gc = LAND.ground(la, lo), cl = gc < 0 ? -1 : gc >> 5, hb = d < 16 ? home : LAND.cover(la, lo) < 0 ? home : LAND.cover(la, lo), T = HABS[hb], tall = cl === 0 ? gc & 31 : cl < 0 ? LAND.canopy(la, lo) : 0, wood = smooth(1.5, 6, tall), thick = cl > 0 ? (gc & 31) / 31 : 0.4;
+      const gc = LAND.ground(la, lo), cl = gc < 0 ? -1 : gc >> 5, cv = LAND.cover(la, lo), fh = cv < 0 && d > 170 ? LAND.farHab(la, lo) : -1, hb = d < 16 ? home : cv < 0 ? (fh < 0 ? home : fh) : cv, T = HABS[hb], tall = cl === 0 ? gc & 31 : cl < 0 ? (fh < 0 ? LAND.canopy(la, lo) : LAND.farCanopy(fh, la, lo)) : 0, wood = smooth(1.5, 6, tall), thick = cl > 0 ? (gc & 31) / 31 : 0.4;
       const steep = smooth(0.75, 1.35, slope);
       const duff = Math.max(T.duff * (0.25 + 0.75 * wood), wood * 0.55) + (n - 0.5) * 0.3, stony = T.stony + steep * 0.4 + big * 0.35 + (n - 0.5) * 0.3, slab = clamp(T.slab * (cl === 2 ? 1.2 : 0.7) + big * 0.25 * T.rock + steep * 0.75 - (wood * 0.35), 0, 1) * (0.4 + noise2(x * 0.045 + 9, z * 0.045) * 1.1);
       const turf = T.turf * (cl === 1 ? 0.45 + 0.65 * thick : cl === 2 ? 0.35 : 0.7) * (1 - 0.5 * wood), moss = T.moss * (0.5 + n);
       mix[k * 3] = moss; mix[k * 3 + 1] = clamp(slab, 0, 1); mix[k * 3 + 2] = clamp(turf, 0, 1);
       fx[k * 4] = clamp(duff, 0, 1); fx[k * 4 + 1] = clamp(stony, 0, 1.2); fx[k * 4 + 2] = clamp(slab, 0, 1); fx[k * 4 + 3] = info.wet || 0;
       // the soil: its real colour from the air in the open, brown earth under trees, packed and paler on the tread
-      const got = LAND.soilAt(la, lo, RGB) || LAND.rgbAt(la, lo, RGB), E = T.soil, w = got ? 1 - wood * 0.85 : 0, dark = T.black ? 0.75 : 1; let r = lerp(E[0], lin(RGB[0]) * 0.95, w), gg = lerp(E[1], lin(RGB[1]) * 0.93, w), b = lerp(E[2], lin(RGB[2]) * 0.92, w);
+      const got = LAND.soilAt(la, lo, RGB) || LAND.rgbAt(la, lo, RGB) || (fh >= 0 && LAND.rgbFar(la, lo, RGB)), E = T.soil, w = got ? 1 - wood * 0.85 : 0, dark = T.black ? 0.75 : 1; let r = lerp(E[0], lin(RGB[0]) * 0.95, w), gg = lerp(E[1], lin(RGB[1]) * 0.93, w), b = lerp(E[2], lin(RGB[2]) * 0.92, w);
       { const gr = gg - Math.max(r, b); if (gr > 0) { gg -= gr * 0.75; r += gr * 0.35; } }                // the green in the photo is grass, not soil
       if (d < 4) { const t = treadSoil(info.s >= 0 ? info.s / D.MI : mile, hb), q = 1 - smooth(0.9, 3.4, d), kO = 0.45 + 0.4 * wood; r = lerp(r, lerp(r * 1.06, t[0], kO), q); gg = lerp(gg, lerp(gg * 1.05, t[1], kO), q); b = lerp(b, lerp(b * 1.04, t[2], kO), q); }
       col[k * 3] = r * dark; col[k * 3 + 1] = gg * dark; col[k * 3 + 2] = b * dark;
