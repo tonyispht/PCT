@@ -4,6 +4,7 @@ import * as D from '../data.js';
 import { atmo, ATM } from '../sky.js';
 import { Kit, mats, sign } from '../build.js';
 import { nearest } from '../world.js';
+import { gods } from './gods.js';
 import { box, cyl, crag, label, block, cairn, tinted, plain, text, plainRoot, pathLine, stones, placeAt } from '../sitekit.js';
 
 export const SITES = [
@@ -139,13 +140,5 @@ export const BUILD = {
     K.cyl('stone', stone, 11, 11.4, 6.6, 0, 3, 0, 6); K.cyl('siding', wood, 10.8, 10.8, 5, 0, 8.6, 0, 6); K.cyl('roof', roof, 1.9, 12.6, 14, 0, 18, 0, 6); K.cyl('stone', stone, 2.3, 2.6, 5.5, 0, 26.6, 0, 6); K.cyl('metal', 0x6f5b38, 0.1, 0.12, 5, 0, 31.5, 0, 6); K.box('metal', 0x8a6f3c, 2.2, 0.9, 0.06, 0.3, 33.4, 0);
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * 6.283; for (const Y of [3, 8.6]) { K.box('paint', 0xd9cdb4, 3.6, 2.2, 0.1, Math.sin(a) * 9.6, Y, Math.cos(a) * 9.6, a); K.box('pane', 0xffffff, 3.3, 1.9, 0.08, Math.sin(a) * 9.68, Y, Math.cos(a) * 9.68, a); } } K.build(mats(), g);
   },
-  // the trusses over the deck that bridges.js lays: a steel cantilever bridge, highest over its two piers
-  gods(c) {
-    const root = plainRoot(c), st = plain(0x7e8d86, 0.5), L = 560, n = 40, P = []; for (let i = 0; i <= n; i++) P.push(D.pathPos(c.s - L / 2 + L * i / n, {})); const top = (t) => 6.5 + 13 * Math.max(Math.exp(-(((t - 0.2) / 0.09) ** 2)), Math.exp(-(((t - 0.8) / 0.09) ** 2))) + 3 * Math.exp(-(((t - 0.5) / 0.2) ** 2)), S = [[], []];
-    for (let i = 0; i <= n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l; [-1, 1].forEach((s, k) => { const x = P[i].x - tz * s * 5.1, z = P[i].z + tx * s * 5.1; S[k].push([V(x, P[i].y + 0.2, z), V(x, P[i].y + top(i / n), z)]); }); }
-    const bar = (a, b, w) => { const d = b.clone().sub(a), l = d.length(), g = new THREE.BoxGeometry(w, l, w); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const m = new THREE.Mesh(g, st); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.castShadow = true; root.add(m); };
-    for (const s of S) for (let i = 0; i <= n; i++) { bar(s[i][0], s[i][1], 0.38); if (i < n) { bar(s[i][1], s[i + 1][1], 0.55); bar(s[i][0], s[i + 1][0], 0.5); bar(s[i][i % 2 ? 0 : 1], s[i + 1][i % 2 ? 1 : 0], 0.34); } } for (let i = 0; i <= n; i += 2) bar(S[0][i][1], S[1][i][1], 0.32);
-    for (const t of [0.2, 0.8]) { const i = Math.round(t * n), q = P[i], y = c.gy(q.x, q.z); for (const s of [0, 1]) { const w = S[s][i][0]; box(root, plain(0xa39d90), 3.4, Math.max(4, w.y - y + 6), 5, w.x, (w.y + y) / 2 - 3, w.z); } }
-    text(c, ['BRIDGE OF THE GODS', 'PEDESTRIANS KEEP LEFT'], 2.2, 0.8, '#1f4a7a', '#f4f1e6', 4.6, c.h(4.6, -L / 2 - 8) + 2.4, -L / 2 - 8);
-  }
+  gods
 };

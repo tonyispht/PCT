@@ -1,5 +1,5 @@
 // The bridges the trail crosses (data/features.json, from OpenStreetMap and the lidar): real place, length and height above the water.
-// Built about 230 m ahead, removed after you pass. type 12 is a bare road deck whose trusses stand in src/trail/sites.js.
+// Built about 230 m ahead, removed after you pass. type 12 with a road deck (deck 2) is modelled in src/trail/ (the Bridge of the Gods: gods.js).
 import * as THREE from 'three';
 import FEAT from '../data/features.json';
 import { pads, nearest } from './world.js';
@@ -34,6 +34,7 @@ export function makeBridges({ scene, D, groundH, world, getS, getDir }) {
       under(x, z, h) { if (Math.hypot(x - cx, z - cz) > reach) return h; const [d, , t] = at(x, z); return d > 6 ? h : bed(x, z, h, t, d); },
       shape(x, z, h) { if (Math.hypot(x - cx, z - cz) > reach) return h; const [d, y, t] = at(x, z); if (d > 6) return h; const inside = t > 0.001 && t < 0.999; return d < half + 0.12 && inside ? y + 0.03 : inside ? bed(x, z, h, t, d) : h; } };
     pads.push(pad); world.refresh([pad]);
+    if (e.type === 12 && e.deck === 2) return { pad };            // a bridge modelled by hand: only its walkable level comes from here
     const K = new Kit(Math.round(e.m * 100)), G = new THREE.Group(), O = V(a.x, a.y, a.z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), One = V(1, 1, 1), X = V(1, 0, 0), logs = e.make === 5 || (e.deck === 6), steel = e.make === 6, wood = 0x8f7a5e, grey = 0x9a9080;
     const L = P.map((p) => V(p.x - O.x, p.y - O.y, p.z - O.z)), span = (i) => { const d = L[Math.min(n, i + 1)].clone().sub(L[Math.max(0, i - 1)]).normalize(), r = V(-d.z, 0, d.x).normalize(); return [d, r]; };
     const beam = (p, q, w, t, col, k = 'board') => { const d = q.clone().sub(p), l = d.length(), m = p.clone().add(q).multiplyScalar(0.5); Q.setFromUnitVectors(X, d.normalize()); M.compose(m, Q, One); if (k === 'log') { M.compose(m, Q.setFromUnitVectors(UP, d), One); K.log(col, l, w, M.clone(), 8); } else K.board(col, l + 0.02, w, t, M.clone()); };

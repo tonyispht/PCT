@@ -21,6 +21,7 @@ Owner: tonyispht. Repo: https://github.com/tonyispht/PCT Playable: https://tonyi
 | `towns.js`, `privies.js` | towns (keys = `towns` miles in data/logistics.json), treats, prices; toilets |
 | `stops.js` | famous stops with choices (the fields are explained at the top) |
 | `sites.js` | places modelled by hand (`SITES` = where, `BUILD` = how) |
+| `gods.js` | the Bridge of the Gods (2026-12-25, from the owner's photos and its real measures): trusses, grate deck, gate, piers, signs, slow cars. `bridges.js` gives only its walkable level (type 12 + deck 2 = modelled by hand); the deck line here must match the one there (+0.145). See-through parts draw after the river (renderOrder 8, 9) |
 | `fauna.js`, `sounds.js` | herds and small animals, bird calls and beds, by mile, month, hour and habitat |
 | `folk.js`, `words.js`, `page.json` | hikers, register notes, talk; accidents, records, ending; title page and credits |
 | `scenes.js` | the trailer (`?trailer`) |

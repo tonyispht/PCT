@@ -48,7 +48,8 @@ export function makeWater({ scene, D, groundH }) {
     const X = Math.round(px / C) * C, Z = Math.round(pz / C) * C, Y = new Float32Array(N * N).fill(NaN), at = new Int32Array(N * N).fill(-1), P = [], A = [], I = [], x0 = X - (N - 1) / 2 * C, z0 = Z - (N - 1) / 2 * C; let any = 0;
     for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const x = x0 + i * C, z = z0 + j * C, la = D.latOf(z), lo = D.lonOf(x); if (LAND.waterK(la, lo) > 0 || LAND.waterK(la + 0.00013, lo) > 0 || LAND.waterK(la - 0.00013, lo) > 0 || LAND.waterK(la, lo + 0.00017) > 0 || LAND.waterK(la, lo - 0.00017) > 0) { const y = waterLevel(D, x, z); if (y === y) { Y[j * N + i] = y; any++; } } } if (j % 10 === 9) yield; }
     if (any) {
-      const v = (i, j) => { const k = j * N + i; if (at[k] < 0) { at[k] = P.length / 3; const x = x0 + i * C, z = z0 + j * C; P.push(x, Y[k], z); A.push(Y[k] - groundH(x, z)); } return at[k]; };
+      const v = (i, j) => { const k = j * N + i; if (at[k] < 0) { at[k] = P.length / 3; const x = x0 + i * C, z = z0 + j * C; P.push(x, Y[k], z); let g = groundH(x, z); if (g > Y[k] + 3 && LAND.waterK(D.latOf(z), D.lonOf(x)) > 0.6) g = Y[k] - 4.5; A.push(Y[k] - g); }      // (that far above open water it is the deck of a bridge, and the river runs on under it)
+      return at[k]; };
       for (let j = 0; j < N - 1; j++) { for (let i = 0; i < N - 1; i++) {
         const k = j * N + i, q = [Y[k], Y[k + 1], Y[k + N], Y[k + N + 1]], lo = Math.min(...q), hi = Math.max(...q); if (!(hi - lo < 2.5)) continue;      // dry corner, or a step at a dam
         const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); I.push(a, c, b, b, c, d);
