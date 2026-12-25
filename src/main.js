@@ -52,7 +52,7 @@ import { town } from './damascus.js';
 import { drawTrailMap } from './trailmap.js';
 import { clamp, lerp, smooth, noise2, BACKEND, PREVIEW, file, KEYX, KEY } from './util.js';
 import { keep } from './store.js';
-import { loadPeople, loadFaces } from './people/body.js';
+import { loadPeople, loadFaces, loadLife } from './people/body.js';
 import { prepare as prepareClothes, ready as clothesReady } from './people/wardrobe.js';
 import { Person } from './people/person.js';
 import { wearHiker, shareHiker, shareName } from './myhiker.js';
@@ -1396,7 +1396,7 @@ function syncHiker() { if (TRAILER || S.visit || S.fest || document.getElementBy
 addEventListener('storage', (e) => { if (e.key === BACKUP_KEY && !TEST && !TRAILER && !PREVIEW) { frozen = true; location.reload(); } else if (e.key === 'trails-hiker' && player && !frozen) syncHiker(); }); addEventListener('pageshow', (e) => { if (e.persisted && player) syncHiker(); });
 function creator(after, tab) {
   closeAll(); const was = walking; setWalking(false);
-  openCreator({ tab, look: S.look || defaultLook(), pack: playerSpec(), gear: S, Gear, here: HERE, own: !!S.ownHiker, onDone(look, dogKey, own) { if (look) { track('char', lookSummary(look)); S.look = look; S.ownHiker = own ? 1 : 0; keepHiker(); ensurePlayer(); if (dogKey !== undefined) { S.dog = dogKey === 'none' ? null : { kind: dogKey }; S.dogOut = false; ensureDog(); } save(); } if (after) after(); else if (was) setWalking(true); } });
+  openCreator({ tab, look: S.look || defaultLook(), pack: playerSpec(), gear: S, Gear, here: HERE, own: !!S.ownHiker, onDone(look, dogKey, own) { if (look) { track('char', lookSummary(look)); S.look = look; S.ownHiker = own ? 1 : 0; { const g = S.gear?.poles, on = look.pack?.poles !== 'none'; if (g && !!g.on !== on) { g.on = on; g.v ||= 'alu'; } } keepHiker(); ensurePlayer(); if (dogKey !== undefined) { S.dog = dogKey === 'none' ? null : { kind: dogKey }; S.dogOut = false; ensureDog(); } save(); } if (after) after(); else if (was) setWalking(true); } });
 }
 $('lookBtn').onclick = () => creator();
 $('wearBtn').onclick = () => creator(null, 'Clothes');
@@ -1479,7 +1479,7 @@ $('time').oninput = (e) => { if (!clockFree()) return; S.hour = +e.target.value;
 $('packBtn').onclick = () => { closeAll(); trail.packSheet(); };
 $('photoBtn').onclick = () => (Gear.canShoot(S) ? trail.snapshot() : toast('No camera in your pack', 'add a phone or camera from 🎒', 4));
 $('journalBtn').onclick = () => { closeAll(); trail.journal(); };
-$('boardBtn').onclick = openLeaderboard; if (!BACKEND) $('boardBtn').remove(); $('tentBtn').onclick = makeCamp; $('campMenu').onclick = () => { closeAll(); makeCamp(); }; const pickTrail = () => { const was = walking; setWalking(false); trailMenu({ here: TRAIL.id, save: () => { if (started) save(); }, close: () => { if (was) setWalking(true); } }); };      // from the title, the menu, the map or the plan sheet; whatever was open is still there if you stay
+$('boardBtn').onclick = openLeaderboard; if (!BACKEND) $('boardBtn').remove(); $('tentBtn').onclick = makeCamp; $('lastBeast').onclick = () => hikers?.quickBeast(); $('campMenu').onclick = () => { closeAll(); makeCamp(); }; const pickTrail = () => { const was = walking; setWalking(false); trailMenu({ here: TRAIL.id, save: () => { if (started) save(); }, close: () => { if (was) setWalking(true); } }); };      // from the title, the menu, the map or the plan sheet; whatever was open is still there if you stay
 $('trailsBtn').onclick = pickTrail; document.addEventListener('click', (e) => { if (e.target.closest?.('[data-trails]')) pickTrail(); if (e.target.closest?.('[data-backup]')) backupHiker(); });
 // save the hiker and every hike as a code or a file, or load one (src/backup.js)
 const backupHiker = () => { const was = walking; closeAll(); setWalking(false); openBackup({ save: () => { if (started) save(); }, freeze: (v = true) => { frozen = v; }, close: () => { if (was) setWalking(true); } }); };
@@ -1658,7 +1658,7 @@ function fktLine() {
 }
 function hud() {
   settleBody();
-  $('steer').style.visibility = mode === 'hike' && started ? '' : 'hidden'; $('waterBtn').classList.toggle('hidden', !waterNow()); $('tentBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !clean && (roam ? !swimOn : S.type !== 'fkt' && (S.hour > 16.8 || S.hour < 5 || S.energy < 22)))); $('jumpBtn').classList.toggle('hidden', !(mode === 'hike' && started && wade.depth > 0.06 && !beastNow())); $('bathBtn').style.visibility = beastNow() || watchNow() ? 'hidden' : ''; $('townBtn').classList.toggle('hidden', !(mode === 'hike' && started && !roam && !beastNow() && trail.townHere()));
+  $('steer').style.visibility = mode === 'hike' && started ? '' : 'hidden'; $('waterBtn').classList.toggle('hidden', !waterNow()); $('tentBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !clean && !swimOn)); hikers?.paintQuick($('lastBeast'), mode === 'hike' && started); $('jumpBtn').classList.toggle('hidden', !(mode === 'hike' && started && wade.depth > 0.06 && !beastNow())); $('bathBtn').style.visibility = beastNow() || watchNow() ? 'hidden' : ''; $('townBtn').classList.toggle('hidden', !(mode === 'hike' && started && !roam && !beastNow() && trail.townHere()));
   trail.refresh();
   const m = mile(), d = dir(), ft = Math.round(D.eleAt(S.s) * 3.28084), g = D.gradeAt(S.s) * d * 100;
   const prog = trail.prog(), total = D.META.total;
@@ -1880,6 +1880,7 @@ function step(dt) {
       player.group.updateMatrixWorld(true); player.lampAim.getWorldPosition(lampP); player.lampAim.getWorldDirection(lampD);
       headlamp.position.copy(lampP); headlamp.target.position.copy(lampP).addScaledVector(lampD, 4);
     } else if (headlamp.parent !== camera) { camera.add(headlamp, headlamp.target); headlamp.position.set(0.1, 0.12, 0); headlamp.target.position.set(0, -0.35, -4); }
+    if (player.lampOn) player.lampOn.visible = headlamp.intensity > 1.5;      // worn when it is dark enough to need it, in the pack by day
     if (player.lampMat) player.lampMat.emissiveIntensity = headlamp.intensity > 0.5 ? 6 : 0;
     // the head follows where you look, up to a limit (about 75° sideways, 35° up or down)
     // only while the view is within the head's reach and was moved recently: orbit round to see your face, or leave the view alone, and the head comes back to centre
@@ -2086,6 +2087,7 @@ async function boot() {
   await loadPeople(B.people);
   // face and body sliders: a small separate file, and the hike still starts without it
   try { const r = await fetch(file('data/faces.bin')); if (r.ok) await loadFaces(await r.arrayBuffer()); } catch (e) { console.warn('face sliders unavailable', e); }
+  try { const r = await fetch(file('data/life.bin')); if (r.ok) await loadLife(await r.arrayBuffer()); } catch (e) { console.warn('no blinking', e); }
   await lp(32, 'Lacing up your boots…'); if (!TRAILER) wearHiker(S, HERE); S.look = modernise(S.look || defaultLook()); await Promise.race([prepareClothes(S.look), new Promise((r) => setTimeout(r, 12000))]);
   await lp(40, 'Painting bark, rock and moss…');
   const photo = await loadPhoto();

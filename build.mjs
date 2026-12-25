@@ -7,7 +7,7 @@ const T = JSON.parse(readFileSync('src/trail/page.json', 'utf8')), KEY = TRAIL.i
 const b64 = (f) => readFileSync('data/' + f).toString('base64');
 writeFileSync('data/blobs.js', 'export default ' + JSON.stringify({ path: b64('path.dat'), people: b64('people.bin') }) + ';\n');
 // every file the game loads, and one stamp for the whole set (see file() in util.js and sw.js)
-const files = ['assets/gen', 'assets/tex', 'assets/snd', 'assets/people', 'data/land', 'data/far', 'data/hz'].flatMap((d) => readdirSync(d).filter((f) => !f.endsWith('.json')).map((f) => `${d}/${f}`)).concat('data/faces.bin'), hash = createHash('sha256'), sizes = {};
+const files = ['assets/gen', 'assets/tex', 'assets/snd', 'assets/people', 'data/land', 'data/far', 'data/hz'].flatMap((d) => readdirSync(d).filter((f) => !f.endsWith('.json')).map((f) => `${d}/${f}`)).concat('data/faces.bin', 'data/life.bin', 'data/sculpt.bin'), hash = createHash('sha256'), sizes = {};
 for (const f of files) { const b = readFileSync(f); hash.update(f).update(b); sizes[f] = b.length; }
 const ASSETS = hash.digest('hex').slice(0, 10), PREVIEW = !!process.env.PREVIEW, define = { __PREVIEW__: String(PREVIEW), __ASSETS__: JSON.stringify(ASSETS), __TILES__: JSON.stringify(['far', 'hz'].map((d) => readdirSync('data/' + d).map((f) => f.slice(0, -4)).join(' ')).join('|')) };
 const out = await build({ define, entryPoints: ['src/main.js'], bundle: true, minify: !process.env.DEV, format: 'iife', write: false, loader: { '.json': 'json' }, legalComments: 'none' });
