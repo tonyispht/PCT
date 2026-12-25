@@ -5,6 +5,7 @@ import * as L from '../data/logistics.json';
 import * as J from './journey.js';
 import * as U from './supplies.js';
 import * as Gear from './gear.js';
+import { shelterMenu } from './sheltershop.js';
 import { sharedHiker } from './myhiker.js';
 import { gearSheet } from './gearui.js';
 import * as C from './culture.js';
@@ -168,7 +169,7 @@ export function createTrail(G) {
     sacts.go = () => {
       const v = val(), t = S();
       const { kind, cash, dog, preset, ...rest } = v;
-      Object.assign(t, rest, { preset: preset || '', name: $('su_name').value.trim() || 'Wanderer', type: kind, cash: v.mode === 'peaceful' ? 0 : kind === 'fkt' ? 0 : cash, cash0: cash, fktStop: 0, leg: 1, back: false, retraced: 0, s: J.startMile(v.route, TOTAL) * MI });
+      Object.assign(t, rest, { bedPack: 1, preset: preset || '', name: $('su_name').value.trim() || 'Wanderer', type: kind, cash: v.mode === 'peaceful' ? 0 : kind === 'fkt' ? 0 : cash, cash0: cash, fktStop: 0, leg: 1, back: false, retraced: 0, s: J.startMile(v.route, TOTAL) * MI });
       if (kind === 'fkt') { Gear.preset(t, 'fkt'); t.look = fktLook(t.look); t.fkt = { t0: 0 }; t.hikerSec = 0; t.fktStop = 0; t.food = 4; }
       t.water = t.waterCap; if (kind !== 'fkt') t.food = f.days * 2;
       t.dog = dog && dog !== 'none' ? { kind: dog } : null; t.dogOut = false;
@@ -291,6 +292,7 @@ export function createTrail(G) {
         ...treat(),
         ...(fDay() ? [[`🎉 ${esc(FESTIVAL.name)}`, () => { G.passTime(3); st.energy = 100; st.bonusKcal = (st.bonusKcal || 0) + 1200; st.tag ||= 0; note(`Spent an afternoon at ${FESTIVAL.name}.`); (st.badges ||= {}).fest = 1; U.rest(st, 15); hub(FESTIVAL.text); }]] : []),
         ...(T.outfit ? [[`🏬 ${esc(T.outfit[0])}`, () => outfitter()]] : []),
+        ...(st.type === 'fkt' ? [] : [['⛺ Change your shelter', () => shelterShop(() => hub())]]),
         ['🍺 Grab a drink', () => bar()],
         ['👕 Change clothes', () => G.creator(() => hub(), 'Clothes')],
         ...yellowRow(),
@@ -363,6 +365,7 @@ export function createTrail(G) {
       const camp = /camp|tent|lawn|site|yard|garden|behind|space/i.test(hostel); note(camp ? `Camped in ${name}: ${hostel[0].toLowerCase() + hostel.slice(1)}.` : `Stayed at ${/^(A|An|The) /.test(hostel) ? hostel[0].toLowerCase() + hostel.slice(1) : hostel} in ${name}. Shower, laundry, a real bed.`);
       hub(camp ? 'Flat ground, a tap, and eleven other tents. You slept well.' : 'Showered, laundry done, slept like a log. You feel almost human.');
     }
+    const shelterShop = (back) => shelterMenu({ st, ask, usd, pay, stats, shop: !!T.outfit, calm: calmMode, note, save: () => G.save?.(), back });
     function outfitter(msg) {
       look('outfit', T.outfit?.[0]);
       const [shop, blurb] = T.outfit, s = [];
@@ -379,6 +382,7 @@ export function createTrail(G) {
       ask('🏬 ' + esc(shop), `<p>${esc(blurb)}.</p>${stats()}${msg ? `<p class="good">${msg}</p>` : ''}`, [
         ...s,
         ['🎒 Pack shakedown', () => { packSheet('The staff pulls out the things you will never use. Change what you carry.'); }],
+        ...(st.type === 'fkt' ? [] : [['⛺ Tents, tarps and hammocks', () => shelterShop(() => outfitter())]]),
         ['📦 Hiker box (free)', () => hikerBox(() => outfitter())],
         ['⬅️ Back', () => hub()]
       ]);
