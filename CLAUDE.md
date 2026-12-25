@@ -88,3 +88,7 @@ This replaces anything older above about plant levels, `lod`, `ground` and autom
 - No worker change: height travels as `v`, poses 5 fly, 6 soar, 7 perch.
 - Wild birds: `src/raptors.js`; which ones, where and when is `BIRDS_SKY`, `BIRDS_TREE`, `BIRD_FACT` in `src/trail/fauna.js`.
 - Beyond the 22 m land data a bird sees the 110 m map: `farHab`, `farCanopy` and `rgbFar` (colour from the aerial picture) in `land.js`, used by `landColor`, `wild` and `buildChunk0`.
+
+## Saving when storage is full, and hiking partners (2026-12-24, same as in the Appalachian game)
+- `src/store.js`: map copies (`osm1:*`) are capped, and anything that matters is written through `keep()`, which makes room when the storage shared by all four games is full. Never `setItem` inside an empty catch. `save()` warns when it fails and also runs when the page is hidden.
+- Partners (`moments.js`): keep pace by moving as far as you do; tap them, or 🎒 > 🤝 Hiking partners, to part ways.

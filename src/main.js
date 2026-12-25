@@ -51,6 +51,7 @@ import { initDev, forgetHome } from './dev.js';
 import { town } from './damascus.js';
 import { drawTrailMap } from './trailmap.js';
 import { clamp, lerp, smooth, noise2, BACKEND, PREVIEW, file, KEYX, KEY } from './util.js';
+import { keep } from './store.js';
 import { loadPeople, loadFaces } from './people/body.js';
 import { prepare as prepareClothes, ready as clothesReady } from './people/wardrobe.js';
 import { Person } from './people/person.js';
@@ -102,7 +103,10 @@ Gear.ensure(S);
 if (!PACES.some((p) => p[0] === cfg.pace)) cfg.pace = cfg.pace > 4 ? 4 : 2;
 if (!HSPEEDS.some((p) => p[0] === cfg.hs)) cfg.hs = 1;
 let frozen = false;      // a backup was just loaded: the page reloads, and nothing may be saved over it
-const save = () => { if (TEST || TRAILER || frozen) return; try { localStorage.setItem(KEY + 'hike-v1' + KEYX, JSON.stringify({ S, cfg })); } catch {} };
+let saveBad = 0;
+const save = () => { if (TEST || TRAILER || frozen) return; if (keep(KEY + 'hike-v1' + KEYX, JSON.stringify({ S, cfg }), KEY + 'hike-photos' + KEYX)) { saveBad = 0; return; } if (Date.now() - saveBad > 12e4) { saveBad = Date.now(); toast('Your hike could not be saved', 'this browser has no room, or is in a private window. ☰ > Back up keeps a copy', 10); } };
+// phones close pages without a word: keep the hike the moment it goes out of sight
+const saveNow = () => { if (started && mode !== 'title') save(); }; addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 /* ---------- renderer and scenes ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
@@ -1572,7 +1576,7 @@ $('view').addEventListener('pointerup', (e) => {
   if (flight.air) return tapBranch(e.clientX, e.clientY);
   {                                                              // an animal under the finger (generous: they are small on a phone)
     const v = new THREE.Vector3(), near = (p, up, far) => { if (Math.hypot(p.x - P.x, p.z - P.z) > far) return false; v.set(p.x, p.y + up, p.z).project(camera); return Math.abs(v.z) < 1 && Math.hypot(e.clientX - (v.x + 1) / 2 * r.width - r.left, e.clientY - (1 - v.y) / 2 * r.height - r.top) < Math.max(38, r.height * 0.055); };
-    if (!beastNow() && !watchNow() && !roam) { if (trail.tapWild(near)) return; const a = smallWild?.live.find((q) => q.mode !== 'climb' && near(q.c.group.position, 0.08, 15)); if (a) { setWalking(false); return trail.meet(a.kind, KINDS[a.kind], () => { a.mode = 'go'; }); } }
+    if (!beastNow() && !watchNow() && !roam) { if (trail.moments.tapFriend(near)) return; if (trail.tapWild(near)) return; const a = smallWild?.live.find((q) => q.mode !== 'climb' && near(q.c.group.position, 0.08, 15)); if (a) { setWalking(false); return trail.meet(a.kind, KINDS[a.kind], () => { a.mode = 'go'; }); } }
   }
   { const te = trail.tapTown(ray); if (te) return trail.openTown(te); }          // tap a shop or the depot to open its menus
   if (!active?.post) return;
