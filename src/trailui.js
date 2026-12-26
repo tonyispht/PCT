@@ -195,16 +195,19 @@ export function createTrail(G) {
   const KIND = { tap: '🚰 ', tank: '🛢️ ', cache: '📦 ', spring: '💧 ', lake: '💧 ', stream: '💧 ' };
   function atWater(e, asked, walking = true) {
     const st = S(), cap = U.cap(st), room = cap - st.water, peace = calm(), flow = runs(e), far = (e.off || 0) > 60, mi = (e.off || 0) * 1.3 / MI;
-    if (!asked && (!flow || st.water > cap * (st.type === 'fkt' ? 0.55 : far ? 0.6 : 0.85))) return;
+    if (!asked && (!flow || (st.water > cap * (st.type === 'fkt' ? 0.55 : far ? 0.6 : 0.85) && !G.washDue(e)))) return;
     if (!flow) { ask(KIND[e.src] + esc(e.name), `<p>${e.src === 'cache' ? 'The jugs are empty. This is why you never count on a cache.' : e.src === 'tank' ? 'An inch of green soup and a drowned mouse. No.' : 'Dry. Cracked mud, a few bees, and somebody’s sad face drawn in the dust.'}</p>`, [['🥾 Walk on', () => done()]]); if (asked) resume = walking; return; }
     const n = ahead2().water, clean = e.src === 'tap' || e.src === 'cache', on = Gear.has(st, 'filter'), [verb, how] = clean ? ['', e.src === 'tap' ? 'Straight from the tap.' : 'Somebody drove a hundred gallons out here for people they will never meet.'] : (on && TREAT[st.gear.filter.v]) || ['', 'Cold and clear.'], risky = !clean && !peace && Gear.lacks(st, 'filter'), spot = `${e.m}:${st.day}`, full = peace || room < 0.1;
     const walk = () => { if (!far) return 0.05; if (!peace) { U.walk(st, mi * 2, 0, temp(), st.wet); st.energy = Math.max(0, st.energy - mi * 9); } st.hikerSec += mi * 2 / 2.4 * 3600; return 0.05 + mi * 2 / 2.4; };
     const sip = (litres, msg) => { G.passTime(walk() + (flow === 1 ? 0.12 : 0)); st.parch = 0; done(U.fill(st, litres, !peace && !clean) ? ['Stomach bug', 'that water wanted treating; the next miles will be slow'] : msg); };
+    const wash = G.washRow(e), washRow = wash ? [[wash.label, () => { if (far) G.passTime(walk()); done(); G.wash(); }]] : [];
     const label = (t) => (verb ? `${verb} and ${t}` : t[0].toUpperCase() + t.slice(1)), dry = n && n.mi > 12 ? ` <b>Long dry stretch ahead: ${n.mi.toFixed(0)} miles.</b>` : n ? ` Next water in ${n.mi.toFixed(1)} mi.` : '';
     ask(KIND[e.src] + esc(e.name), `<p>${peace ? (e.src === 'tap' ? 'Cold water out of a pipe.' : 'Cold, clear water.') : `You are carrying <b>${st.water.toFixed(1)} of ${cap} L</b>${full ? ': your bottles are full' : ''}.${dry}`}${flow === 1 ? ' It is only a trickle now.' : ''}${far ? ` It is ${mi < 0.2 ? Math.round(e.off / 10) * 10 + ' m' : mi.toFixed(1) + ' miles'} off the trail.` : ''}</p>${e.src === 'cache' && !peace ? '<p>A note on the jugs: “Take only what you need to reach the next water.”</p>' : ''}${risky && !full ? '<p class="bad">You have nothing to treat it with, so it could upset your stomach.</p>' : ''}`, [
+      ...(wash?.first ? washRow : []),
       ...(full ? [] : [[`💧 ${far ? 'Walk down, ' + label('fill up')[0].toLowerCase() + label('fill up').slice(1) : label('fill up')} (+${(room * 2.2).toFixed(1)} lb)`, () => sip(e.src === 'cache' ? Math.min(room, 3) : 99, ['Bottles full', how])]]),
       ...(!full && room > 1.05 ? [[`${label('take one liter')}`, () => sip(1, ['One liter', how])]] : []),
       ...(peace || st.drank !== spot ? [['🥤 Drink some here', () => { st.drank = spot; G.passTime(walk()); st.parch = 0; if (!peace) { st.energy = Math.min(100, st.energy + 4); st.gutP = (st.gutP || 0) + 14; } if (risky && !(st.sick > 0) && Math.random() < 0.05) { st.sick = 25; return done(['Stomach bug', 'that water wanted treating; the next miles will be slow']); } done(['Ahh.', peace ? 'cold water never tasted so good' : 'a good long drink, and nothing extra to carry']); }]] : []),
+      ...(wash && !wash.first ? washRow : []),
       ...(e.src === 'cache' || e.src === 'tank' ? [] : [['💦 Splash your face', () => { st.smell = Math.max(0, (st.smell || 0) - 4); done(['Refreshed', temp() > 78 ? 'you soak your hat and shirt too. Heaven' : 'cold enough to make you gasp']); }]]),
       ['Walk on', () => done()]
     ]);
@@ -213,7 +216,7 @@ export function createTrail(G) {
   // the water you are standing at, if any: a crossing or spring within a few steps, or a creek you walked up to off the trail
   // the road to a town, when you are standing near it
   const townHere = () => points.find((e) => e.kind === 'town' && Math.abs(e.s - S().s) < 45) || null;
-  const waterHere = (reach = 13) => { let b = null; for (const e of points) if (e.kind === 'water') { const g = Math.abs(e.s - S().s); if ((e.off || 0) > 60 && g > 6) continue; if (g < reach && (!b || g < b.g)) b = { e, g }; } return b?.e || null; };
+  const waterHere = (reach = 13, all) => { let b = null; for (const e of all ? [...points, ...(points.brooks || [])] : points) if (e.kind === 'water') { const g = Math.abs(e.s - S().s); if ((e.off || 0) > 60 && g > 6) continue; if (g < reach && (!b || g < b.g)) b = { e, g }; } return b?.e.src === 'brook' ? { ...b.e, src: 'stream', name: b.e.name || 'Small creek' } : b?.e || null; };          // all: the little unnamed runs too
   function atTown(e, direct) {
     const st = S(), T = TOWNS[e.m];
     if (!T) return atTownBasic(e);
