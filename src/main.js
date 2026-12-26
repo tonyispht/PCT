@@ -28,6 +28,7 @@ import { named } from './trailname.js';
 import * as BEAST from './beast.js';
 const { loadTown } = BUILD; startOffline(/[?&#](test|trailer)/.test(location.href)); startNewver(/[?&#](test|trailer)/.test(location.href), () => save());
 import { buildShelter, fireOk } from './shelter.js';
+import { wakeRow, wakeSay, restOf } from './wake.js';
 import { tentSpot, hammockSpot, buildWild } from './wildcamp.js';
 import { BEDS, bedOf, keepBed, bedName, bedNight, bedEditor, wideOf, useRenderer } from './bed.js';
 import { makeSocial, isEvening, CHAT, fireTalk } from './social.js';
@@ -1105,18 +1106,18 @@ $('arrive').addEventListener('click', (ev) => {
   setTimeout(() => {
     mode = 'camp'; camp = { type: act, t: 0, from: S.hour };
     yawOff = pitchOff = 0; active.lit = act === 'sleep'; if (act === 'sleep') active.mine.visible = true;
-    if (act === 'sleep') { camp.hours = ((sunNow.rise + 0.7 - S.hour + 24) % 24) || 24; if (camp.hours < 6) camp.hours += 24; }
-    else { camp.hours = 0.4; S.meals++; }
+    if (act !== 'sleep') { camp.hours = 0.4; S.meals++; }
     show('hud', false); show('camp');
-    $('camp').innerHTML = act === 'sleep' ? `<h2>A night at ${active.data.n}</h2><p id="campText">Shoes off. ${active.fireOk ? 'The fire crackles.' : TRAIL.noFires + ' You sit in the last light instead.'}</p><div class="choices"><button id="campGo">Sleep until morning</button></div>`
+    $('camp').innerHTML = act === 'sleep' ? `<h2>A night at ${active.data.n}</h2><p id="campText">Shoes off. ${active.fireOk ? 'The fire crackles.' : TRAIL.noFires + ' You sit in the last light instead.'}</p><div class="choices"><button id="campGo">Go to sleep</button></div>`
       : `<h2>Lunch at ${active.data.n}</h2><p id="campText">${S.food > 0 ? (Gear.has(S, 'stove') ? 'A hot lunch off the stove, tortillas and cold water.' : 'Cold-soaked noodles, peanut butter and cold water.') : 'Your food bag is empty. Water will have to do.'}</p><div class="choices"><button id="campGo">Shoulder the pack</button></div>`;
+    if (act === 'sleep') wakeRow($('campGo').parentNode, { cfg, now: S.hour, rise: sunNow.rise, clock: clockText, real: S.mode !== 'peaceful', onset: (h) => { camp.hours = h; } });
     $('fade').style.opacity = 0;
   }, 900);
   save();
 });
 $('camp').addEventListener('click', (ev) => {
   if (ev.target.id !== 'campGo' || !camp || camp.leaving) return;
-  if (camp.type === 'sleep' && !camp.sleeping) { camp.sleeping = true; camp.t = 0; ev.target.disabled = true; camp.night = rollNight(); startMice(camp.night); $('campText').textContent = camp.night.sleepLine || 'Sleeping… the stars wheel over the mountains.'; return; }
+  if (camp.type === 'sleep' && !camp.sleeping) { camp.sleeping = true; camp.t = 0; ev.target.disabled = true; $('wakeRow')?.remove(); camp.night = rollNight(); startMice(camp.night); $('campText').textContent = camp.night.sleepLine || 'Sleeping… the stars wheel over the mountains.'; return; }
   if (camp.type === 'eat') U.eat(S, 0.5, 55);
   if (camp.type === 'fire') { camp.leaving = true; $('fade').style.opacity = 1; setTimeout(() => { if (active) active.lit = false; camp = null; mode = 'hike'; show('camp', false); show('hud'); $('fade').style.opacity = 0; save(); }, 600); return; }
   leaveCamp();
@@ -1238,10 +1239,10 @@ function miceTick(dt) {
 function morning() {
   camp.sleeping = false; camp.type = 'done'; S.nights++;
   const fed = U.eat(S, 0.8, 0); settleBody();
-  if (S.bw && Math.abs(S.bw - S.bwShown) >= 8 && S.look) { S.look.size = Math.max(0.02, Math.min(1, (S.look.size ?? 0.5) + (S.bw - S.bwShown) / 160)); S.bwShown = S.bw; ensurePlayer(); } S.energy = fed ? 100 : 70; U.rest(S, 20);
+  if (S.bw && Math.abs(S.bw - S.bwShown) >= 8 && S.look) { S.look.size = Math.max(0.02, Math.min(1, (S.look.size ?? 0.5) + (S.bw - S.bwShown) / 160)); S.bwShown = S.bw; ensurePlayer(); } const rested = S.mode === 'peaceful' ? 1 : restOf(camp.hours); S.energy = lerp(S.energy, fed ? 100 : 70, rested); U.rest(S, 20 * rested);
   const rough = S.mode === 'peaceful' ? '' : U.night(S, J.temperature(trail.date(), D.latAt(S.s), D.eleAt(S.s), 4, 0) + airNow());
   const roof = active.wild ? bedNight(S, S.bed, active.kind, { rain: rainA > 0.2, lowF: J.temperature(trail.date(), D.latAt(S.s), D.eleAt(S.s), 4, 0) + airNow() }) : '';
-  let text = fed ? (DESERT.has(lastBio) ? 'Morning. Cold sand, a pink sky, and quail in the brush.' : seasonNow.snow > 0.3 ? 'Morning. Your shoes are frozen solid.' : ALPINE.has(lastBio) ? 'Morning. The first sun turns the peaks orange, then gold.' : 'Morning. Cold air, long light through the trees, one very loud jay.') : 'You slept hungry. Find a town soon.'; active.mine.visible = active.data.k === 'own';
+  let text = fed ? wakeSay(S.hour, sunNow.rise) || (DESERT.has(lastBio) ? 'Morning. Cold sand, a pink sky, and quail in the brush.' : seasonNow.snow > 0.3 ? 'Morning. Your shoes are frozen solid.' : ALPINE.has(lastBio) ? 'Morning. The first sun turns the peaks orange, then gold.' : 'Morning. Cold air, long light through the trees, one very loud jay.') : 'You slept hungry. Find a town soon.'; active.mine.visible = active.data.k === 'own';
   const can = (Gear.has(S, 'bear') && S.gear.bear.v === 'can') || ['box', 'cg', 'cabin', 'hut', 'back'].includes(active.data.k);
   if (S.mode !== 'peaceful' && bearCountry(active.data.m) && !can && !active.hung && Math.random() < 0.35 && S.food > 0) {
     const lost = S.food * 0.6; S.food -= lost; text = `A bear got your food in the night: ${lost.toFixed(1)} lb gone.`;
