@@ -7,6 +7,7 @@ import * as J from './journey.js';
 import * as U from './supplies.js';
 import * as Gear from './gear.js';
 import { BED_TIMES } from './wake.js';
+import { morningHere, relieved } from './zero.js';
 import { shelterMenu } from './sheltershop.js';
 import { sharedHiker } from './myhiker.js';
 import { gearSheet } from './gearui.js';
@@ -364,16 +365,27 @@ export function createTrail(G) {
       look('lodging', T.hostels[0]?.[0]);
       ask('🛏️ Where to sleep', `<p>${T.hostels.length ? 'Places hikers stay here. Check before a real hike: they change hands often.' : 'Nothing to rent here. You can camp nearby.'}</p>${stats()}${msg ? `<p class="good">${msg}</p>` : ''}`, [
         ...T.hostels.map(([n, price]) => [`${esc(n)} · ${usd(price)}`, () => stay(n, price)]),
-        ...(T.hostels.length ? [] : [['⛺ Camp by the road (free, a light rest)', () => { st.nights++; st.energy = Math.min(100, st.energy + 55); if (st.hour > 7) st.day++; st.hour = 7.2; note(`Camped by the road near ${name}.`); hub('A quiet night. Not much rest, but it was free.'); }]]),
+        ...(T.hostels.length ? [] : [['⛺ Camp by the road (free, a light rest)', () => howLong('Camp by the road', 0, (n, z) => { st.nights += n; st.energy = z ? 100 : Math.min(100, st.energy + 55); st.day += st.hour > 7 ? n : n - 1; st.hour = 7.2; daysOff(z); note(z ? `Camped by the road near ${name} and took ${z > 1 ? z + ' zeros' : 'a zero'}.` : `Camped by the road near ${name}.`); hub(z ? 'A day of doing nothing, for free. Your legs are back.' : 'A quiet night. Not much rest, but it was free.'); })]]),
         ['📦 Hiker box (free)', () => hikerBox(() => lodging())],
         ['⬅️ Back', () => hub()]
       ]);
     }
-    function stay(hostel, price) {
-      if (!pay(price)) return lodging('Not enough cash for a bed there.');
-      st.nights++; st.energy = 100; st.sick = 0; U.rest(st, 45); st.zeros++; st.hour = 7.5; st.day++; st.wet = 0; st.smell = 0; st.tickOn = 0;
-      const camp = /camp|tent|lawn|site|yard|garden|behind|space/i.test(hostel); note(camp ? `Camped in ${name}: ${hostel[0].toLowerCase() + hostel.slice(1)}.` : `Stayed at ${/^(A|An|The) /.test(hostel) ? hostel[0].toLowerCase() + hostel.slice(1) : hostel} in ${name}. Shower, laundry, a real bed.`);
-      getUp(st, () => hub(camp ? 'Flat ground, a tap, and eleven other tents. You slept well.' : 'Showered, laundry done, slept like a log. You feel almost human.'));
+    // how many nights: more than one, or staying on in the morning, is a zero (zero.js)
+    function howLong(what, price, go) {
+      if (st.type === 'fkt') return go(1, 0);
+      const today = morningHere(st), cost = (n) => (price ? ` · ${usd(price * n)}` : '');
+      ask('🛏️ ' + esc(what), `<p>${today ? 'It is still morning. Stay here today and it is a zero: a whole day with no miles.' : 'Stay more than one night and the days between are zeros: no miles, feet up, laundry done.'}</p>${stats()}`, [
+        ...[1, 2, 3].map((n) => { const z = today ? n : n - 1; return [`${z ? '🛋️' : '🌙'} ${z ? (z === 1 ? 'Zero day' : z === 2 ? 'Double zero' : 'Triple zero') + `: ${n} night${n > 1 ? 's' : ''}` : 'One night, hike tomorrow'}${cost(n)}`, () => go(n, z)]; }),
+        ['⬅️ Back', () => lodging()]
+      ]);
+    }
+    const daysOff = (z) => { if (z) { st.zeroDays = (st.zeroDays || 0) + z; st.spent = st.parch = st.chill = 0; U.rest(st, 45 * z); } relieved(st); };
+    function stay(hostel, price) { howLong(hostel, price, (n, z) => bed(hostel, price, n, z)); }
+    function bed(hostel, price, n, z) {
+      if (!pay(price * n)) return lodging(n > 1 ? 'Not enough cash to stay that long.' : 'Not enough cash for a bed there.');
+      st.nights += n; st.energy = 100; st.sick = 0; U.rest(st, 45); st.zeros += n; st.hour = 7.5; st.day += n; daysOff(z); st.wet = 0; st.smell = 0; st.tickOn = 0;
+      const camp = /camp|tent|lawn|site|yard|garden|behind|space/i.test(hostel); note(camp ? `Camped in ${name}: ${hostel[0].toLowerCase() + hostel.slice(1)}.` : `Stayed at ${/^(A|An|The) /.test(hostel) ? hostel[0].toLowerCase() + hostel.slice(1) : hostel} in ${name}. Shower, laundry, a real bed.`); if (z) note(`${z > 1 ? z + ' zeros' : 'A zero'} in ${name}. No miles, no regrets.`);
+      getUp(st, () => { relieved(st); hub(z ? `${z > 1 ? z + ' whole days' : 'A whole day'} off. You slept, did laundry and sat on a real chair. Your feet have forgiven you.` : camp ? 'Flat ground, a tap, and eleven other tents. You slept well.' : 'Showered, laundry done, slept like a log. You feel almost human.'); });
     }
     const shelterShop = (back) => shelterMenu({ st, ask, usd, pay, stats, shop: !!T.outfit, calm: calmMode, note, save: () => G.save?.(), back });
     function outfitter(msg) {
@@ -458,6 +470,10 @@ export function createTrail(G) {
           st.nights++; st.energy = 100; st.sick = 0; U.rest(st, 45); st.zeros++; st.hour = 7.5; st.day++; st.wet = 0;
           note(`Stayed in ${e.name}. Shower, laundry, a real bed.`); getUp(st, () => redraw('Clean socks. You feel almost human.'));
         }],
+        ...(st.type === 'fkt' ? [] : [['🛋️ Take a zero day (two nights, a whole day off)', () => {
+          st.nights += 2; st.energy = 100; st.sick = 0; U.rest(st, 90); st.zeros += 2; st.zeroDays = (st.zeroDays || 0) + 1; st.hour = 7.5; st.day += 2; st.wet = 0; st.spent = st.parch = st.chill = 0;
+          note(`Took a zero in ${e.name}. No miles, no regrets.`); getUp(st, () => { relieved(st); redraw('A whole day off. Your feet have forgiven you.'); });
+        }]]),
         ['🥾 Back to the trail', () => { U.fill(st); done(['Back on the trail']); }]
       ]);
     };
