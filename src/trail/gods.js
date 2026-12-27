@@ -1,6 +1,7 @@
 // The Bridge of the Gods at Cascade Locks, after photographs and its real measures: a silver riveted steel cantilever bridge, 1,856 feet long, main span 706 feet.
 // The trusses rise over the deck and hang as deep under it at the two main piers. North of them, trusses under the deck; south, girders and the blue gate.
 // src/bridges.js only gives this one its walkable level (type 12 with a road deck): everything you see is made here. z = metres north of the middle, r = metres to the right going north.
+import { drive } from '../traffic.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as D from '../data.js';
@@ -183,8 +184,8 @@ export function gods(c) {
   const line = (z) => { if (Math.abs(z) < 286) return fr(z); const { p, tx, tz } = Q(z); return { x: p.x, y: c.gy(p.x, p.z) + 0.04, z: p.z, tx, tz }; };
   c.ticks.push((t) => { const dt = t0 === null ? 0 : Math.min(0.1, Math.max(0, t - t0)); t0 = t; const h = SEE.uSeeP.value, [hz, hr] = where(h.x, h.z);
     for (const q of cars) {
-      if (q.z === null) { q.next -= dt; if (q.next > 0 || Math.abs(hz) > 185) continue; if (!q.g) { q.g = carMesh(CAR[Math.floor(R() * CAR.length)]); root.add(q.g); } q.g.visible = true; q.z = -q.d * END; q.v = 7; }
-      const gap = (hz - q.z) * q.d, lane = 2.05 * q.d, stop = gap > -1 && gap < 11 && Math.abs(hr - lane) < 1.55 && Math.abs(h.y - fr(hz).y) < 4; q.v += ((stop ? 0 : 7) - q.v) * Math.min(1, dt * (stop ? 5 : 1)); q.z += q.d * q.v * dt; if (q.z * q.d > END) { q.z = null; q.g.visible = false; q.next = 14 + R() * 30; continue; }
+      if (q.z === null) { q.next -= dt; if (q.next > 0 || Math.abs(hz) > 185) continue; if (!q.g) { q.g = carMesh(CAR[Math.floor(R() * CAR.length)]); root.add(q.g); } q.g.visible = true; q.z = -q.d * END; q.v = q.now = 7; }
+      const lane = 2.05 * q.d; q.v = 7; q.z += q.d * drive(q, dt, (d) => { const f = line(q.z + q.d * d); return [f.x - f.tz * lane, f.z + f.tx * lane]; }) * dt; if (q.z * q.d > END) { q.z = null; q.g.visible = false; q.next = 14 + R() * 30; continue; }
       const f = line(q.z); q.g.position.set(f.x - f.tz * lane, f.y + 0.01, f.z + f.tx * lane); q.g.rotation.y = Math.atan2(f.tx * q.d, f.tz * q.d); } });
   c.cleanup.push(() => { for (const q of cars) if (q.g) root.remove(q.g); lampM.dispose(); });      // cars share their shapes with every other car
 }

@@ -2,6 +2,7 @@
 // Pure functions: no rendering, no DOM. The numbers for each trail are in src/trail/climate.js.
 import { TRAIL } from './trail/config.js';
 import * as CL from './trail/climate.js';
+import { dayNow } from './days.js';
 export const HF = TRAIL.flip.mile;                                  // where a flip-flop starts
 export const ROUTES = TRAIL.routes;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -33,7 +34,8 @@ export function dateFor(start, trailDay) {
   const [y, m, d] = (start || DEFAULT_START.nobo).split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + trailDay - 1, 12));
 }
-export const trailDay = (S, mile, total) => Math.floor(Math.max(0, progress(S, mile, total) + (S.retraced || 0) - (S.yellow || 0) - (S.tp || 0)) / (S.mpd || TRAIL.mpd) + 1e-6) + 1 + (S.zeros || 0);
+export const trailDay = (S, mile, total) => dayNow(S, milesDay(S, mile, total));      // nights and midnights, see days.js
+export const milesDay = (S, mile, total) => Math.floor(Math.max(0, progress(S, mile, total) + (S.retraced || 0) - (S.yellow || 0) - (S.tp || 0)) / (S.mpd || TRAIL.mpd) + 1e-6) + 1 + (S.zeros || 0);
 export const dayOfYear = (date) => Math.floor((date - Date.UTC(date.getUTCFullYear(), 0, 0)) / 864e5);
 export const fmtDate = (date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
