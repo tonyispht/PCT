@@ -38,6 +38,7 @@ import { makeSocial, isEvening, CHAT, fireTalk } from './social.js';
 import { Dog, DOGS, bannedAt, petWords, dogName, isCat } from './dog.js';
 import { SITES, buildSite } from './landmarks.js';
 import { Post } from './post.js';
+import { makeEase } from './ease.js';
 import { makeFx, dress } from './fx.js';
 import { makeCreeks } from './creeks.js';
 import { makeWaterside } from './waterside.js';
@@ -203,7 +204,7 @@ const lampP = new THREE.Vector3(), lampD = new THREE.Vector3();
 const headlamp = new THREE.SpotLight(0xfff0d0, 0, 34, 0.55, 0.55, 1.2);
 headlamp.position.set(0.1, 0.12, 0); camera.add(headlamp, headlamp.target); headlamp.target.position.set(0, -0.35, -4);
 scene.add(camera);
-const post = new Post(renderer);
+const post = new Post(renderer), ease = makeEase(renderer, scene, camera, { mine: (x) => x === player?.group || x === dog?.root || x === self?.group, target: () => post.rt });
 const audio = makeAudio();
 const SMOKE = [new THREE.Color(0.5, 0.41, 0.31), new THREE.Color(0.3, 0.29, 0.285), new THREE.Color(0.42, 0.34, 0.26), new THREE.Color(1, 0.5, 0.2)]; let smokeNow = -1;      // horizon, zenith, air and sun in wildfire smoke
 // what the game says the first time each day you see one of the big animals: [one, several, a line]
@@ -1604,7 +1605,7 @@ $('guideList').onclick = (e) => {
   const h = SHELTERS[+b.dataset.i];
   hikers.visit(clamp(h.m * D.MI - 32 * dir(), 0, D.TOTAL_M), h.n, null, true);      // a scouting trip: never moves the real hike
 };
-function jump(s) { setWalking(false); noRoam(); S.s = s; yawOff = pitchOff = 0; advance.st = D.stateAt(mile()); rebase(); warm(); drawProfile.dirty = true; }
+function jump(s) { ease.skip(1); setWalking(false); noRoam(); S.s = s; yawOff = pitchOff = 0; advance.st = D.stateAt(mile()); rebase(); warm(); drawProfile.dirty = true; }
 
 // developer mode: move anywhere without hiking there
 function settle() {                                   // drop whatever stop we were in
@@ -2201,7 +2202,7 @@ function step(dt) {
     V.sunCol.value.set(lc.r, lc.g, lc.b).multiplyScalar(lights.sun.intensity * 0.24 * (1 - fogNow * 0.5));
     V.ambCol.value.set(hc.r, hc.g, hc.b).multiplyScalar(ak);
   }
-  if (!noRender) post.render(scene, camera, farScene, farCam, night);
+  if (!noRender) { ease.tick(dt); post.render(scene, camera, farScene, farCam, night); }
 
   if ((toastT -= dt) <= 0) $('toast').style.opacity = 0;
   if ((hudT -= dt) <= 0) { hudT = 0.25; hud(); }
@@ -2295,7 +2296,7 @@ async function boot() {
   await lp(92, 'Warming up the sun…');
   applyQuality(); warm();
   await lp(100, 'Ready');
-  $('loading').classList.add('out'); setTimeout(() => { $('loading').style.display = 'none'; }, 650);
+  ease.start(); $('loading').classList.add('out'); setTimeout(() => { $('loading').style.display = 'none'; }, 650);
   if (S.hiked > 1) { $('go').textContent = `Continue at mile ${mile().toFixed(1)} (${S.mode === 'peaceful' ? 'peaceful walk' : 'real hike'})`; $('go').classList.remove('hidden'); $('goPeace').querySelector('b').textContent = '🌿 New Peaceful Walk'; $('goReal').querySelector('b').textContent = '🥾 New Real Hike'; }
   show('title'); if (!TEST && !TRAILER) backupNote(); link.ready();
   tour = makeTutorial({ bird: birdNow, fly: { get on() { return flight.flying; }, get perched() { return flight.perched; }, get F() { return flight.F; }, turn: () => steerIn() + stick.turn, lift: () => (upK || keys.KeyW || keys.ArrowUp ? 1 : 0) - (dnK || keys.KeyS || keys.ArrowDown ? 1 : 0) + stick.lift }, mode: () => mode, walking: () => walking, yaw: () => yawOff, stop: () => setWalking(false), peaceful: () => S.mode === 'peaceful', awake: () => { lastInput = t; }, mini: (v) => { const was = !!cfg.mini; cfg.mini = v; $('hud').classList.toggle('mini', v); drawProfile.dirty = true; return was; } });
