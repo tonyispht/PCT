@@ -1022,11 +1022,11 @@ function bathTick(dt) {
   const done = bath.waits.filter((w) => w.t <= 0); bath.waits = bath.waits.filter((w) => w.t > 0); for (const w of done) w.r();
 }
 
-/* ---------- eating anywhere, washing clothes in a creek (breaks.js) ---------- */
+/* ---------- eating anywhere, washing clothes (breaks.js) ---------- */
 const breaks = makeBreaks({
   S: () => S, get scene() { return scene; }, get meals() { return MEALS; }, P: () => P, player: () => player, heading: () => (roam ? roam.yaw : heading), offTrail: () => !!roam, tall: () => player?.height || 1.75,
   free: () => mode === 'hike' && started && !beastNow() && !watchNow() && !townWalk && !townScene && !fall && !rescue && !bath && !clean, deep: () => swimOn || wade.depth > 0.12, busy: () => !!bath,
-  start() { bathStart(); return true; }, end: () => bathEnd(null), panel: bathPanel, walk: bathWalk, wait: bathWait, here: here3, spot(v) { if (v !== undefined) bathSpot = v; return bathSpot; }, dark: (v) => { $('fade').style.opacity = v; },
+  start(after) { bathStart(after); return true; }, end: () => bathEnd(bath?.after), panel: bathPanel, walk: bathWalk, wait: bathWait, here: here3, spot(v) { if (v !== undefined) bathSpot = v; return bathSpot; }, dark: (v) => { $('fade').style.opacity = v; },
   standing: (x, z, r) => world.standing(x, z, r), creekNear: () => !!creeks && creeks.nearest(P.x, P.z).dist < 13, splash(x, z) { waves?.splash(x, z, 0.12); wetSound(0.12, 0); },
   sky: () => ({ rain: rainA, snow: snowA, night: ATM.uNight.value, temp: tempNow }), clock: () => clockText(S.hour), hours: (h) => addHours(h), gut: (k) => eat(k), stove: () => Gear.has(S, 'stove'),
   pet: () => (S.dog && !S.dogOut ? { name: petWords(S.dog.kind).name, icon: petWords(S.dog.kind).icon } : null), dogFed: (lb) => dogFed(lb), wag: () => dog?.wagTail(4), toast, note: (m) => trail.note(m), save
@@ -1085,7 +1085,7 @@ function wildPanel() {
   $('arrive').innerHTML = `<h2>${BEDS[a.kind][0]} Your ${bedName(S.bed, a.kind)}</h2><p>Mile ${a.data.m.toFixed(1)} · ${a.data.e.toLocaleString()} ft · ${n ? Math.round(n.d * 3.28) : 0} ft off the trail</p>
     <p>⚡${Math.round(S.energy)}% · 💧${S.water.toFixed(1)} L · 🥪${S.food.toFixed(1)} lb · ${clockText(S.hour)} · ${Math.round(tempNow)}°F</p>
     <div class="choices">${fkt ? '<button data-act="fnap">😴 Power nap (90 min)</button><button data-act="fsleep">🛌 Sleep 3 hours</button>' : `<button data-act="sleep">😴 ${a.kind === 'cowboy' ? 'Lie down under the stars' : a.kind === 'hammock' ? 'Climb in for the night' : 'Crawl in for the night'}</button><button data-act="cook">🍳 Eat, cook or make coffee</button><button data-act="fire">${a.fireOk ? '🔥 Sit by your fire' : '🌄 Sit outside a while'}</button><button data-act="zero">🛋️ Take a zero day</button>`}
-    <div class="pair">${wet ? '<button data-act="fill">💧 Fill water</button>' : ''}<button data-act="wear">👕 Clothes</button><button data-wc="restyle">🎨 Style</button>${bearCountry(a.data.m) && S.mode !== 'peaceful' && Gear.has(S, 'bear') && S.gear.bear.v === 'hang' ? `<button data-act="hang">${a.hung ? '✅ Food hung' : '🐻 Hang food'}</button>` : ''}</div>
+    <div class="pair">${wet ? '<button data-act="fill">💧 Fill water</button>' + washBtn() : ''}<button data-act="wear">👕 Clothes</button><button data-wc="restyle">🎨 Style</button>${bearCountry(a.data.m) && S.mode !== 'peaceful' && Gear.has(S, 'bear') && S.gear.bear.v === 'hang' ? `<button data-act="hang">${a.hung ? '✅ Food hung' : '🐻 Hang food'}</button>` : ''}</div>
     <button data-act="pass">🎒 Pack up</button></div>`;
 }
 const WILD_NIGHT = ['Nobody for miles. Coyotes sing on the far side of the valley, then hush.', 'A deer comes to look at you, stamps, and leaves.', 'You wake once and the Milky Way is so bright you think it is morning.', 'Wind moves through the treetops all night like slow water.'];
@@ -1114,6 +1114,8 @@ function arrive() {
   arrivePanel(); show('arrive');
 }
 const pizzaBtn = () => '', orderPizza = () => {};
+// washing at a shelter or camp that has water
+const washBtn = (src = active.wild ? 'stream' : 'shelter') => (breaks.row({ src }) ? `<button data-act="wash">${S.soil || S.dirty ? '🧺 Wash clothes!' : '🧺 Wash clothes'}</button>` : '');
 function arrivePanel() {
   if (active?.wild) return wildPanel();
   const sh = active.data, d = dir();
@@ -1123,7 +1125,7 @@ function arrivePanel() {
     <p>${nx ? `Next: <b>${nx.n}</b>, ${gap.toFixed(1)} miles on${e ? ` (about ${fmtHours(gap / e.mph)} of hiking)` : ''}.` : 'The last camp on your hike.'}</p>
     <p>⚡${Math.round(S.energy)}% · 💧${S.water.toFixed(1)} L · 🥪${S.food.toFixed(1)} lb · ${clockText(S.hour)} · ${Math.round(tempNow)}°F</p>
     <div class="choices">${S.type === 'fkt' ? '<button data-act="fnap">😴 Power nap (90 min)</button><button data-act="fsleep">🛌 Sleep 3 hours</button><button data-act="eat">🥪 Eat and continue</button>' : `<button data-act="sleep">${tonight()}</button><button data-act="cook">🍳 Eat, cook or make coffee</button>`}${S.type !== 'fkt' ? `<button data-act="fire">${active.fireOk ? '🔥 Hang out by the fire' : '🌄 Sit down with the others'}</button><button data-act="zero">🛋️ Take a zero day</button>` : ''}${canSwap(S) ? '<button data-act="swap">🤝 Trade shelters with a hiker</button>' : ''}
-    ${trail.moments.buttons(sh)}<div class="pair">${hasBook(sh) ? '<button data-act="book">📖 Register</button>' : ''}${campWater(sh) ? '<button data-act="fill">💧 Fill water</button>' : ''}<button data-act="wear">👕 Clothes</button>${active?.privy ? '<button data-act="privy">🚽 Toilet</button>' : ''}${bearCountry(sh.m) && sh.k !== 'box' && sh.k !== 'cg' && Gear.counts(S) && Gear.has(S, 'bear') && S.gear.bear.v === 'hang' ? `<button data-act="hang">${active.hung ? '✅ Food hung' : '🐻 Hang food'}</button>` : ''}</div>
+    ${trail.moments.buttons(sh)}<div class="pair">${hasBook(sh) ? '<button data-act="book">📖 Register</button>' : ''}${campWater(sh) ? '<button data-act="fill">💧 Fill water</button>' + washBtn() : ''}<button data-act="wear">👕 Clothes</button>${active?.privy ? '<button data-act="privy">🚽 Toilet</button>' : ''}${bearCountry(sh.m) && sh.k !== 'box' && sh.k !== 'cg' && Gear.counts(S) && Gear.has(S, 'bear') && S.gear.bear.v === 'hang' ? `<button data-act="hang">${active.hung ? '✅ Food hung' : '🐻 Hang food'}</button>` : ''}</div>
     <button data-act="pass">🥾 ${S.water >= U.cap(S) - 0.05 ? 'Pass it by' : 'Walk on'}</button></div>`;
 }
 // a camp has water when a creek, spring, lake or tap that is running now lies within a few minutes' walk; registers are in the campgrounds, cabins and about one camp in five
@@ -1135,6 +1137,7 @@ $('arrive').addEventListener('click', (ev) => {
   if (trail.moments.act(act, active.data, arrivePanel)) return;
   if (act === 'wear') { creator(() => {}, 'Clothes'); return; }
   if (act === 'privy') { bathroom(() => arrivePanel()); return; }
+  if (act === 'wash') { washBtn(); breaks.wash(() => arrivePanel()); return; }
   if (act === 'fill') { const sick = U.fill(S, 99, true); toast(sick ? 'Stomach bug' : 'Bottles full', sick ? 'that water wanted treating; the next miles will be slow' : '', sick ? 6 : 3); arrivePanel(); return; }
   if (act === 'hang') { active.hung = true; arrivePanel(); return; }
   if (act === 'fnap' || act === 'fsleep') { const h = act === 'fnap' ? 1.5 : 3; S.fktStop = (S.fktStop || 0) + h; S.hour = (S.hour + h) % 24; S.energy = Math.min(100, S.energy + (act === 'fnap' ? 22 : 55)); toast(act === 'fnap' ? 'Power nap' : 'Three hours of sleep', fktLine(), 5); arrivePanel(); return; }
