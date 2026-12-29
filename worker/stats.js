@@ -3,7 +3,7 @@
 //   POST /api/visit  /api/ping  /api/event  /api/board      GET /api/board
 //   owner key only:  GET /api/admin/pulse  /stats  /dashboard  /board     POST /api/admin/board/remove
 // Only salted hashes of random browser IDs are kept: no addresses, no location.
-const DAY = 86_400_000, SITE = 'pct', NAME = 'Pacific Crest Trail', TRAIL = 2655.8, FASTEST = 44;
+const DAY = 86_400_000, SITE = 'pct', NAME = 'Pacific Crest Trail', TRAIL = 2655.8;
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 async function sha(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -365,7 +365,7 @@ async function submitBoard(req, env, b) {
   if (mile > ((stats.hiked || 0) + (stats.yellow || 0)) * 1.15 + 80) return { ok: true };   // the mile has to be backed by miles walked or ridden
   const days = Math.min(Math.max(Math.round(Number(b.days) || 0), 0), 3000);
   const hrs = Math.min(Math.max(Number(b.hrs) || 0, 0), 72000);
-  const finished = b.finished === true && mile >= TRAIL - 8 && hrs >= FASTEST * 24 ? 1 : 0;   // the real record is a little over 45 days
+  const finished = b.finished === true && mile >= TRAIL - 8 && hrs >= mile / 25 ? 1 : 0;   // nobody averages 25 mph: a record runner at full speed reaches about 20
   const mode = pick(b.mode, ['peaceful', 'challenge']), route = pick(b.route, ['nobo', 'sobo', 'flip']), type = pick(b.type, ['hiker', 'fkt']);
   const hidden = prev ? prev.hidden : 0;
   await env.DB.prepare(
