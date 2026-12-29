@@ -2,6 +2,7 @@
 // mail, a tramily, and small wild things. The places themselves are in src/trail/stops.js; trailui.js and main.js call in through the object makeMoments() returns.
 import * as U from './supplies.js';
 import * as Gear from './gear.js';
+import { lineText } from './statelines.js';
 import * as D from './data.js';
 import { hiker } from './people/crowd.js';
 import { groundH } from './world.js';
@@ -21,7 +22,7 @@ export const MOMENTS = [...STOPS, ...FORDS].map((e) => ({ kind: 'piece', id: e.i
 const LEFT = [['zero', 'is taking a week off to see family. “Don’t slow down. I’ll catch you.”'], ['ahead', 'has a finish date to make and pulls ahead. There will be notes in the registers.'], ['home', 'is going home. Shin splints, and a long quiet talk on a rock. You carry the pack to the road together.'], ['flip', 'is going to skip ahead and come back for this part in the fall. “See you on the way down.”']];
 
 export function makeMoments(X) {
-  const { G, S, ask, done, note, calm, MI, date, esc, snapshot, dir, HIKERS, points } = X;
+  const { G, S, ask, done, note, calm, MI, date, esc, snapshot, selfie, dir, HIKERS, points } = X;
   const st = () => S(), mile = () => st().s / MI, abs = () => (st().day - 1) * 24 + st().hour, hard = () => !calm(), md = () => { const d = date(); return (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
   const cost = (en, feet = 0) => { if (hard()) { st().energy = Math.max(0, st().energy - en); st().blisters = Math.min(100, st().blisters + feet); } };
   const friend = (id) => HIKERS.find((h) => h.id === id), melt = (m = mile()) => TRAIL.melt(m, md(), st().hour), snowNow = () => G.season?.().snow || 0;
@@ -46,7 +47,7 @@ export function makeMoments(X) {
   function handle(e) {
     const q = BY[e.id], c = ctx(); if (!q) return done(); if (q.ford && !q.p) return ford(q, c);
     const list = (typeof q.c === 'function' ? q.c(c) : q.c).filter(([, f]) => !f.if || f.if(c));
-    ask(q.t || q.name, `<p>${typeof q.p === 'function' ? q.p(c) : q.p}</p>`, [...list.map(([label, f]) => [label, () => apply(e, f, c)]), ...(q.photo && c.shoot ? [['📷 Photo', () => { snapshot(q.photo); done(); }]] : []), ...(q.must ? [] : [['🥾 Keep walking', () => done()]])]);
+    ask(q.t || q.name, `<p>${typeof q.p === 'function' ? q.p(c) : q.p}</p>${lineText(e.id, dir())}`, [...list.map(([label, f]) => [label, () => apply(e, f, c)]), ...(q.photo && c.shoot ? [['📷 Photo', () => { snapshot(q.photo); done(); }], ['🤳 Selfie', () => selfie(q.photo, G.signHere?.())]] : []), ...(q.must ? [] : [['🥾 Keep walking', () => done()]])]);
   }
   // a snowmelt ford: colder in the morning, higher by evening
   function ford(q, c) {
