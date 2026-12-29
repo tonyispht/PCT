@@ -1,4 +1,5 @@
 // Everything that happens along the way: setup, water, towns, people, animals, journal and planner.
+import { weightLine } from './bodyweight.js';
 import { nameProblem, suggest, tidy } from './trailname.js';
 import { keep } from './store.js';
 import { say, per, metric } from './units.js';
@@ -229,17 +230,18 @@ export function createTrail(G) {
     const st = S(), cap = U.cap(st), room = cap - st.water, peace = calm(), flow = runs(e), far = (e.off || 0) > 60, mi = (e.off || 0) * 1.3 / MI;
     if (!asked && (!flow || (st.water > cap * (st.type === 'fkt' ? 0.55 : far ? 0.6 : 0.85) && !G.washDue(e)))) return;
     if (!flow) { ask(KIND[e.src] + esc(e.name), `<p>${e.src === 'cache' ? 'The jugs are empty. This is why you never count on a cache.' : e.src === 'tank' ? 'An inch of green soup and a drowned mouse. No.' : 'Dry. Cracked mud, a few bees, and somebody’s sad face drawn in the dust.'}</p>`, [['🥾 Walk on', () => done()]]); if (asked) resume = walking; return; }
-    const n = ahead2().water, clean = e.src === 'tap' || e.src === 'cache', on = Gear.has(st, 'filter'), [verb, how] = clean ? ['', e.src === 'tap' ? 'Straight from the tap.' : 'Somebody drove a hundred gallons out here for people they will never meet.'] : (on && TREAT[st.gear.filter.v]) || ['', 'Cold and clear.'], ice = !peace && !!st.filterIce && on, risky = !clean && !peace && (Gear.lacks(st, 'filter') || ice), spot = `${e.m}:${st.day}`, full = peace || room < 0.1;
+    const n = ahead2().water, clean = e.src === 'tap' || e.src === 'cache', on = Gear.has(st, 'filter'), [verb, how] = clean ? ['', e.src === 'tap' ? 'Straight from the tap.' : 'Somebody drove a hundred gallons out here for people they will never meet.'] : (on && TREAT[st.gear.filter.v]) || ['', 'Cold and clear.'], ice = !peace && !!st.filterIce && on, risky = !clean && !peace && (Gear.lacks(st, 'filter') || ice), full = peace || room < 0.1;
     const walk = () => { if (!far) return 0.05; if (!peace) { U.walk(st, mi * 2, 0, temp(), st.wet); st.energy = Math.max(0, st.energy - mi * 9); } st.hikerSec += mi * 2 / 2.4 * 3600; return 0.05 + mi * 2 / 2.4; };
     const sip = (litres, msg) => { G.passTime(walk() + (flow === 1 ? 0.12 : 0)); st.parch = 0; done(U.fill(st, litres, !peace && !clean) ? ['Stomach bug', 'that water wanted treating; the next miles will be slow'] : msg); };
+    const hump = (litres) => { G.passTime(walk()); let sick = U.camel(st, !peace && !clean); if (litres) sick = U.fill(st, e.src === 'cache' ? Math.min(litres, 2) : litres, !peace && !clean) || sick; done(sick ? ['Stomach bug', 'that water wanted treating; the next miles will be slow'] : ['Ahh.', 'a full belly is good for the first 4 or 5 miles, before you touch your bottles']); };
     const wash = G.washRow(e), washRow = wash ? [[wash.label, () => { if (far) G.passTime(walk()); done(); G.wash(); }]] : [];
     const label = (t) => (verb ? `${verb} and ${t}` : t[0].toUpperCase() + t.slice(1)), dry = n && n.mi > 12 ? ` <b>Long dry stretch ahead: ${n.mi.toFixed(0)} miles.</b>` : n ? ` Next water in ${n.mi.toFixed(1)} mi.` : '';
-    ask(KIND[e.src] + esc(e.name), `<p>${peace ? (e.src === 'tap' ? 'Cold water out of a pipe.' : 'Cold, clear water.') : `You are carrying <b>${st.water.toFixed(1)} of ${cap} L</b>${full ? ': your bottles are full' : ''}.${dry}`}${flow === 1 ? ' It is only a trickle now.' : ''}${far ? ` It is ${mi < 0.2 ? Math.round(e.off / 10) * 10 + ' m' : mi.toFixed(1) + ' miles'} off the trail.` : ''}</p>${e.src === 'cache' && !peace ? '<p>A note on the jugs: “Take only what you need to reach the next water.”</p>' : ''}${risky && !full ? `<p class="bad">${ice ? 'Your filter froze. It may look fine, but do not trust it.' : 'You have nothing to treat it with, so it could upset your stomach.'}</p>` : ''}`, [
+    ask(KIND[e.src] + esc(e.name), `<p>${peace ? (e.src === 'tap' ? 'Cold water out of a pipe.' : 'Cold, clear water.') : `You are carrying <b>${st.water.toFixed(1)} of ${cap} L</b>${full ? ': your bottles are full' : ''}${U.belly(st) > 0.05 ? `, and ${U.belly(st).toFixed(1)} L in you` : ''}.${dry}`}${flow === 1 ? ' It is only a trickle now.' : ''}${far ? ` It is ${mi < 0.2 ? Math.round(e.off / 10) * 10 + ' m' : mi.toFixed(1) + ' miles'} off the trail.` : ''}</p>${e.src === 'cache' && !peace ? '<p>A note on the jugs: “Take only what you need to reach the next water.”</p>' : ''}${risky && !full ? `<p class="bad">${ice ? 'Your filter froze. It may look fine, but do not trust it.' : 'You have nothing to treat it with, so it could upset your stomach.'}</p>` : ''}`, [
       ...(wash?.first ? washRow : []),
       ...(risky && !full && !Food.noFlame(st, G.rain()) ? [['🔥 Boil it first, then fill up (20 min, uses fuel)', () => { Food.burn(st, 12, temp()); G.passTime(0.35); st.parch = 0; U.fill(st, 99, false); done(['Boiled and safe', 'warm water that tastes of last night’s ramen']); }]] : []),
       ...(full ? [] : [[`💧 ${far ? 'Walk down, ' + label('fill up')[0].toLowerCase() + label('fill up').slice(1) : label('fill up')} (+${(room * 2.2).toFixed(1)} lb)`, () => sip(e.src === 'cache' ? Math.min(room, 3) : 99, ['Bottles full', how])]]),
       ...(!full && room > 1.05 ? [[`${label('take one liter')}`, () => sip(1, ['One liter', how])]] : []),
-      ...(peace || st.drank !== spot ? [['🥤 Drink some here', () => { st.drank = spot; G.passTime(walk()); st.parch = 0; if (!peace) { st.energy = Math.min(100, st.energy + 4); st.gutP = (st.gutP || 0) + 14; } if (risky && !(st.sick > 0) && Math.random() < 0.05) { st.sick = 25; return done(['Stomach bug', 'that water wanted treating; the next miles will be slow']); } done(['Ahh.', peace ? 'cold water never tasted so good' : 'a good long drink, and nothing extra to carry']); }]] : []),
+      ...(peace ? [['🥤 Drink some here', () => { G.passTime(0.05); done(['Ahh.', 'cold water never tasted so good']); }]] : U.belly(st) < 0.9 ? [['🐪 Camel up (drink 1 L, carry nothing)', () => hump(0)], ...(room > 1.05 ? [['🐪 Camel up and take 1 liter', () => hump(1)]] : []), ...(full ? [] : [['🐪 Camel up and fill up', () => hump(99)]])] : []),
       ...(wash && !wash.first ? washRow : []),
       ...(e.src === 'cache' || e.src === 'tank' ? [] : [['💦 Splash your face', () => { st.smell = Math.max(0, (st.smell || 0) - 4); done(['Refreshed', temp() > 78 ? 'you soak your hat and shirt too. Heaven' : 'cold enough to make you gasp']); }]]),
       ['Walk on', () => done()]
@@ -248,6 +250,7 @@ export function createTrail(G) {
   }
   // the water you are standing at, if any: a crossing or spring within a few steps, or a creek you walked up to off the trail
   // the road to a town, when you are standing near it
+  const roadHere = () => { const s = S().s; for (const e of roadPts) if (Math.abs(e.s - s) < 15 && (e.s - s) * dir() > -4) return e; return null; };
   const townHere = () => points.find((e) => e.kind === 'town' && Math.abs(e.s - S().s) < 45) || null;
   const waterHere = (reach = 13, all) => { let b = null; for (const e of all ? [...points, ...(points.brooks || [])] : points) if (e.kind === 'water') { const g = Math.abs(e.s - S().s); if ((e.off || 0) > 60 && g > 6) continue; if (g < reach && (!b || g < b.g)) b = { e, g }; } return b?.e.src === 'brook' ? { ...b.e, src: 'stream', name: b.e.name || 'Small creek' } : b?.e || null; };          // all: the little unnamed runs too
   function atTown(e, direct) {
@@ -729,7 +732,7 @@ const HANDLE = { water: atWater, town: atTown, hiker: atHiker, magic: atMagic, f
     const st = S(), a = ahead2();
     return `${row('Pack weight', `${U.weight(st).toFixed(1)} lb (${Gear.totals(st).lb.toFixed(1)} lb base)`)}${row('Water', `${st.water.toFixed(1)} of ${U.cap(st)} L`)}
       ${row('Food', `${st.food.toFixed(1)} lb · about ${(st.food / U.FOOD_PER_MILE / U.appetite(st)).toFixed(0)} miles`)}${st.mode === 'peaceful' ? '' : row('Hunger', U.hunger(st) >= 2 ? 'very hungry: you tire faster until you eat' : U.hunger(st) >= 1 ? 'hungry' : U.hunger(st) >= 0.5 ? 'could eat' : 'well fed')}${row('Feet', st.blisters < 15 ? 'fine' : st.blisters < 45 ? `hot spots (${Math.round(st.blisters)}%)` : `blistered (${Math.round(st.blisters)}%)`)}
-      ${st.bw ? row('Body weight', `${Math.round(st.bw)} lb (${st.bw >= st.bw0 ? '+' : '−'}${Math.abs(Math.round(st.bw - st.bw0))} since the start)`) : ''}${row('Moleskin', `${st.kits} patches`)}${moments.packRow(row)}${row('Energy', `${Math.round(st.energy)}%`)}${row('Temperature', `${Math.round(temp(G.rain()))}°F`)}${G.field.packRows(row)}${st.sick > 0 ? row('Stomach', `upset for ${st.sick.toFixed(0)} more miles`) : ''}
+      ${st.bw ? row('Body weight', weightLine(st)) : ''}${row('Moleskin', `${st.kits} patches`)}${moments.packRow(row)}${row('Energy', `${Math.round(st.energy)}%`)}${row('Temperature', `${Math.round(temp(G.rain()))}°F`)}${G.field.packRows(row)}${st.sick > 0 ? row('Stomach', `upset for ${st.sick.toFixed(0)} more miles`) : ''}
       ${a.water ? row('Next water', `${a.water.mi.toFixed(1)} mi · ${esc(a.water.name)}`) : ''}${a.town ? row('Next town', `${a.town.mi.toFixed(1)} mi · ${esc(a.town.name)} (${LEVEL[a.town.level]})`) : ''}
       <p>Walking speed ${Math.round(U.speedFactor(st) * 100)}% of normal. Extra pounds and blisters slow you.</p>`;
   }
@@ -806,5 +809,5 @@ const HANDLE = { water: atWater, town: atTown, hiker: atHiker, magic: atMagic, f
     sacts = { csv: () => download(`${TRAIL.short} itinerary.csv`, 'text/csv', toCSV(days)), same: () => { S().plan = null; G.save(); planner(); }, close: closeSheet };
   }
 
-  return { sections, dixie, runs, tapWild, meet, townHere, waterHere, openWater: (e, walking) => atWater(e, true, walking), depotOf: (e) => roads.depotOf(e), fest, moments, tapTown, openTown, next, fire, tick, refresh, reset, turn, focus, setup, packSheet, logbook, journal, planner, snapshot, selfie: (t) => selfie(t), note, ahead: ahead2, day, date, temp, season, sun, prog, dir, points, water, ask, done };
+  return { sections, dixie, roadHere, runs, tapWild, meet, townHere, waterHere, openWater: (e, walking) => atWater(e, true, walking), depotOf: (e) => roads.depotOf(e), fest, moments, tapTown, openTown, next, fire, tick, refresh, reset, turn, focus, setup, packSheet, logbook, journal, planner, snapshot, selfie: (t) => selfie(t), note, ahead: ahead2, day, date, temp, season, sun, prog, dir, points, water, ask, done };
 }
