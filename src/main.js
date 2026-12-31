@@ -40,7 +40,7 @@ import { openAnyMile, moveHike } from './anymile.js';
 import { countDays } from './days.js';
 import { makeFps } from './fps.js';
 import { startGratitude } from './gratitude.js';
-import { zeroPlan, restDay, zeroLine, MEALS_LB, DRINK } from './zero.js';
+import { relieved, zeroPlan, restDay, zeroLine, MEALS_LB, DRINK } from './zero.js';
 import { onFoot, carInWay, besideCar, cars } from './traffic.js';
 import { wakeRow, wakeSay, restOf } from './wake.js';
 import { tentSpot, hammockSpot, buildWild } from './wildcamp.js';
@@ -630,6 +630,7 @@ function roamWalk(dt) {
     if (no) { setWalking(false); toast(no, 'turn around or tap ↩ Trail', 3); return; }
   }
   if (!afloat && drop1 > 1 && drop4 > 4.3 && beastNow()) { setWalking(false); birdNow() ? toast('Cliff edge', 'time to fly: tap 🪽', 3) : toast('Cliff edge', 'even a bear would stop here', 3); return; }
+  if (!afloat && drop1 > 1 && drop4 > 4.3 && roam.auto && !beastNow()) { setWalking(false); backToPath(); return toast('🥾 The long way round', 'there was a cliff between you and the trail, so you walked around it', 6); }      // ↩ Trail walks straight home: it went over the edge by itself (AT-24)
   if (!afloat && drop1 > 1 && drop4 > 4.3) return startFall(fx, fz, h0);                  // over the edge
   if (!swimOn && slope > 1.35) { setWalking(false); toast('Too steep to climb', 'find another way up', 3); return; }
   const slope6 = (hAt(6) - h0) / 6;                                               // judge the pace by the lie of the land over a few strides, not every bump (the off-trail ground is bumpy)
@@ -691,7 +692,7 @@ function collapse(kind) {
   const intro = wild ? wild.intro : cold ? 'You stop shivering, which is the bad sign. Your hands will not work and the snow looks like a good place to lie down. Another hiker finds you slumped against a tree, wraps you in a bivy and gets you down to the road for an ambulance.' : thirst ? 'Your vision greys out and your legs fold. You wake up on your back with strangers crouched over you. A day hiker found you and called 911; EMS carried you out to the road.'
     : 'You stop being able to think straight, then the trail tilts and goes dark. You come to with a section hiker shouting your name. They flag down the rescue squad and you are driven off the mountain.';
   trail.note(`${wild ? wild.log : cold ? 'Hypothermia in the storm' : thirst ? 'Collapsed from dehydration' : 'Passed out from exhaustion'} near mile ${m}. ${days} day${days > 1 ? 's' : ''} in hospital.`);
-  field.plugIn(); S.zeros += days; S.day += days; S.hour = 8; S.energy = 70; S.water = Math.min(1, U.cap(S)); S.parch = S.spent = S.chill = S.hunger = 0; S.wet = 0; S.smell = S.soil = S.dirty = S.damp = 0; S.buzz = 0; S.hang = 0; S.cash = Math.max(0, (S.cash || 0) - bill);
+  field.plugIn(); S.zeros += days; S.day += days; S.hour = 8; relieved(S); S.energy = 70; S.water = Math.min(1, U.cap(S)); S.parch = S.spent = S.chill = S.hunger = 0; S.wet = 0; S.smell = S.soil = S.dirty = S.damp = 0; S.buzz = 0; S.hang = 0; S.cash = Math.max(0, (S.cash || 0) - bill);
   let left = days;
   const draw = () => {
     $('event').innerHTML = `<h2>${wild ? wild.head : `🚑 ${cold ? 'Hypothermia' : 'You passed out'}`}</h2><p>${intro}</p><p>${why}</p><p>${bill ? `Hospital co-pay: $${bill}. ` : ''}${calm ? 'They keep you <b>one night</b> and send you back to the trail in the morning with a leaflet about wildlife.' : `The doctor says <b>${days} days</b> of rest and proper meals before you hike again.`}</p><p id="recov">Recovering: day <b>${days - left}</b> of ${days}</p>
@@ -783,7 +784,7 @@ function rescueDone() {
     };
   };
   mode = 'event'; draw();
-  field.plugIn(); S.zeros += days; S.day += days; S.hour = 7.5; S.hunger = 0; S.energy = peace ? 100 : 75; S.cash = Math.max(0, (S.cash || 0) - bill); S.wet = 0; S.blisters = 0; S.buzz = 0; S.hang = 0;
+  field.plugIn(); S.zeros += days; S.day += days; S.hour = 7.5; relieved(S); S.water = Math.max(S.water, Math.min(2, U.cap(S))); S.hunger = 0; S.energy = peace ? 100 : 75; S.cash = Math.max(0, (S.cash || 0) - bill); S.wet = 0; S.blisters = 0; S.buzz = 0; S.hang = 0;
   trail.note(peace ? 'Airlifted out after a fall. Back on the trail the next morning.' : `Airlifted out after a fall. ${days} days in recovery before I could hike again.`);
   if (!peace) { const iv = setInterval(() => { left--; if (left <= 0) { clearInterval(iv); left = 0; } draw(); }, 700); }
   save();
@@ -1668,6 +1669,13 @@ function speedLook(dt, third) {
 }
 // put somebody who cannot fly back on the path
 function backToPath() { farOut = 0; noRoam(); D.pathPos(S.s, P); heading = dirAt(S.s); yawOff = 0; playerYaw = null; rebase(); warm(); }
+// where the trail follows a road you walk on its left shoulder, facing the cars, not down the middle (AT-24). laneK: metres to the left of the path; it comes and goes at a walk
+let laneK = 0, laneD = 1;
+function keepLeft(dt) {
+  if (dir() !== laneD) { laneD = dir(); laneK = -laneK; } if (roam || farOut || fall) { laneK = 0; return; }
+  const a = dirAt(S.s), fx = -Math.sin(a), fz = -Math.cos(a), want = started && !trailerOn ? trail.shoulder(P, fx, fz) : 0, q = Math.max(1.3, walking ? curSpeed * 0.8 : 0) * dt; laneK += clamp(want - laneK, -q, q); if (Math.abs(laneK) < 0.02) return;
+  const y = groundH(P.x, P.z); P.x += fz * laneK; P.z -= fx * laneK; P.y += groundH(P.x, P.z) - y;
+}
 function waterNow() { if (beastNow() || watchNow() || mode !== 'hike' || !started || fall || bath) return null; const by = creeks ? creeks.nearest(P.x, P.z).dist : 99; if (!roam) return trail.waterHere() || (by < 6 ? trail.waterHere(16, true) : null); return by < 4 ? trail.waterHere(400, true) : null; }
 $('stBack').onclick = () => { if (!roam || mode !== 'hike') return; if (flight.air) { flight.goHome(); return toast('Flying back to the trail', 'steer to do something else', 4); } const near = nearest(roam.x, roam.z, 400); if (!near || near.d > 212) { backToPath(); return toast('Back on the trail', 'you were a long way out', 4); } roam.auto = true; roam.drunk = 0; setWalking(true); toast('Heading back to the trail', 'follow your nose', 3); };
 $('mile').onclick = () => { cfg.mini = !cfg.mini; $('hud').classList.toggle('mini', cfg.mini); drawProfile.dirty = true; save(); };
@@ -2080,6 +2088,7 @@ function step(dt) {
 
   // where are we
   D.pathPos(S.s, P);
+  keepLeft(dt);
   if (Math.hypot(P.x, P.z) > 3500 && !flight.air && !farOut || roam && Math.hypot(roam.x, roam.z) > 9000 && flight.mode !== 'land') { const away = flight.air || farOut; rebase(); if (away && roam) { P.x = roam.x; P.z = roam.z; world.update(P.x, P.z, S.s, 12); } else { D.pathPos(S.s, P); warm(); } }
   if (fall) { P.x = fall.x; P.z = fall.z; P.y = groundH(fall.x, fall.z); }
   else if (roam) { P.x = roam.x; P.z = roam.z; P.y = groundH(roam.x, roam.z); }
