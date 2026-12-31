@@ -194,6 +194,7 @@ const DENSE = new Set(['chaparral', 'montchap', 'sagebrush', 'sagescrub'].map((n
 
 // something that never moves: three need not work out its place again every frame
 const fixed = (m) => { m.updateMatrix(); m.matrixAutoUpdate = false; m.matrixWorldNeedsUpdate = true; return m; };
+const markTint = (x, z) => { const a = hash2(Math.round(x * 7), Math.round(z * 7)), b = hash2(Math.round(x * 7) + 5, Math.round(z * 7)); return [0.78 + a * 0.4, 0.82 + a * 0.2 + b * 0.16, 0.8 + b * 0.22]; };      // a marked tree always has the same color, close by and as a picture far off
 export class World {
   constructor(scene, farScene, T, renderer, quality) {
     this.scene = scene; this.farScene = farScene;
@@ -489,7 +490,10 @@ export class World {
       if (burn > 4) scatter(8, (x, h, z, d) => { if (d < 2.4 || R() > 0.3 || onPad(x, z, 3)) return; const yaw = R() * 7, s = 0.55 + R() * 0.55, dx = Math.cos(yaw) * 6 * s, dz = -Math.sin(yaw) * 6 * s, h1 = groundH(x + dx, z + dz, info), d1 = info.d, h0 = groundH(x - dx, z - dz, info); if (d1 < 1.6 || info.d < 1.6) return; add('pole', x, (h0 + h1) / 2 + 0.1, z, yaw, s, s, 0, Math.atan2(h1 - h0, 12 * s), burn < 12 ? [0.5, 0.48, 0.46] : [1, 0.97, 0.93]); });
     }
 
-    if (outer === 2) return;
+    // the marked trees stand in the far patches too (as pictures): before this they shrank into the ground past 30 m and grew out of it as you came near (AT-16)
+    const markAt = (p, q) => { const l = Math.hypot(q.x - p.x, q.z - p.z) || 1, fx = (q.x - p.x) / l, fz = (q.z - p.z) / l, u = Math.round(p.s / 4), e = (hash2(u, 9) < 0.5 ? -1 : 1) * 1.5, x = p.x + fx * 2 - fz * e, z = p.z + fz * 2 + fx * e; return onPad(x, z, 0.2) ? null : { x, z, h: groundH(x, z), open: !HT.woods || cls(x, z) > 0 }; };
+    const farMarks = () => { for (let k = 0; k < pts.length - 1; k++) { const p = pts[k]; if (Math.round(p.s / 4) % 104 || p.x < x0 || p.x >= x0 + CH || p.z < z0 || p.z >= z0 + CH || onRoad(p.x, p.z)) continue; const m = markAt(p, pts[k + 1]); if (m && !m.open) add('trunk', m.x, m.h - 0.05, m.z, 0, 1, 1, 0, 0, markTint(m.x, m.z)); } };
+    if (outer === 2) return farMarks();
     // shrubs, as thick as the map says
     const [sp, sk] = HT.sp; scatter(Math.max(1.5, sp) * pk * (d2Bush(home) ? 1 : 1.1), (x, h, z, d, side, ps) => {
       if (d < 1.15 || R() > dens + 0.1 || onPad(x, z, 0.8) || this.hidden(ps, d)) return;
@@ -501,7 +505,7 @@ export class World {
     // brush that comes back after a fire
     if (burn > 2 && burn < 26 && HT.woods && mix[14] + mix[12] + mix[11] < 0.5) scatter(2.6, (x, h, z, d, side, ps) => { if (d < 1.4 || R() > 0.4 * dens || onPad(x, z, 1) || this.hidden(ps, d) || cls(x, z) === 0 || noise2(x * 0.06 + 8, z * 0.06) < 0.42) return; const q = SHRUB[R() < 0.6 ? 'ceanothus' : lat < 43 ? 'manzanita' : 'bush'], s = lerp(q[1], q[2], R()) * clamp(burn / 10, 0.4, 1); stand(q[0], x, h - 0.04, z, d, R() * 7, s, s * q[3], 0, 0, q[4] || undefined); });
 
-    if (outer) return;                                                      // (everything above draws its random numbers in the same order either way)
+    if (outer) return farMarks();                                                      // (everything above draws its random numbers in the same order either way)
     // grass, herbs and flowers. Flowers come in drifts of one or two kinds
     const cool = burn >= 0 && burn < 14 && HT.woods && lat > 38, drift = (x, z) => FLOWERS[Math.floor(noise2(x * 0.045 + 60, z * 0.045 + 7) * 7.99)];
     scatter(0.98 * (lush ? 0.88 : 1), (x, h, z, d, side) => {
@@ -562,8 +566,8 @@ export class World {
       if (!HT.woods && !made && R() < 0.16) { const e = R() < 0.5 ? -1 : 1, s = 0.08 + R() * 0.14, [x, h, z] = at(R() * 4, e * (0.62 + R() * 0.3)); add('stone', x, h + s * 0.15, z, R() * 7, s, s, 0, 0, rs); }
       // the trail's marker on a tree or a post, every quarter mile or so
       if (u % 104 === 0) {
-        const e = hash2(u, 9) < 0.5 ? -1 : 1, [x, h, z] = at(2, e * 1.5), gc = cls(x, z), open = !HT.woods || gc > 0;
-        if (!onPad(x, z, 0.2)) { add(open ? 'post' : 'trunk', x, h - 0.05, z, 0, 1); add('blaze', x + Math.sin(heading) * (open ? 0.085 : 0.2), h + (open ? 1.18 : 1.6), z + Math.cos(heading) * (open ? 0.085 : 0.2), heading, open ? 0.95 : 1.15, open ? 0.95 : 1.15, 0, 0, [1, 1, 1]); }
+        const m = markAt(p, q);
+        if (m) { const { x, h, z, open } = m; add(open ? 'post' : 'trunk', x, h - 0.05, z, 0, 1, 1, 0, 0, open ? undefined : markTint(x, z)); add('blaze', x + Math.sin(heading) * (open ? 0.085 : 0.2), h + (open ? 1.18 : 1.6), z + Math.cos(heading) * (open ? 0.085 : 0.2), heading, open ? 0.95 : 1.15, open ? 0.95 : 1.15, 0, 0, [1, 1, 1]); }
       }
       // cairns above the trees, across the sage and over slickrock
       if ((home === LAND.H.tundra || home === LAND.H.rock || home === LAND.H.lava || (rock.cairns && !HT.woods)) && u % (home === LAND.H.tundra || home === LAND.H.lava ? 24 : 46) === 0) {

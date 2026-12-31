@@ -253,7 +253,7 @@ export function makeFlora(covers = new Set()) {
   if (use.joshua !== 0) add('joshua', [85, 86].map((s) => { const [W, L] = joshua(s, 5.2); return [[[W[0], 'barkJosh'], [L[0], 'yucca']], [[W[1], 'barkJosh'], [L[1], 'yucca']]]; }), [20, 52], true);
   { const [W] = conifer({ ...CF, h: 15, rad: 0.2, wide: 0.4, from: 0.98, dead: 2.6 }, 87); add('snag', [[[[W[0], 'barkGrey'], [W[0].dead, 'barkGrey']], [[W[1], 'barkGrey']]]], T, true); }
   add('krumm', tree(conifer, { ...CF, h: 1.5, rad: 0.07, wide: 1.35, from: 0.02, gap: 0.15, n: 6, dead: 0 }, 'barkGrey', 'needle', [88]), [16, 60], true);
-  { const [W, L] = conifer({ ...CF, h: 17, rad: 0.2, wide: 1.7, from: 0.5, gap: 0.6, dead: 0 }, 89); add('trunk', [[[[W[0], 'barkFir'], [L[0], 'needle']], [[W[1], 'barkFir'], [L[1], 'needle']]]], [26, 80]); }     // the marked tree beside the tread
+  { const [W, L] = conifer({ ...CF, h: 17, rad: 0.2, wide: 1.7, from: 0.5, gap: 0.6, dead: 0 }, 89); add('trunk', [[[[W[0], 'barkFir'], [L[0], 'needle']], [[W[1], 'barkFir'], [L[1], 'needle']]]], [24, 58], true); }     // the marked tree beside the tread
   // ---- shrubs. The painted ones (sage, creosote, chamise) also stand in the distance as pictures ----
   const paint = (mat, h, w, seeds) => seeds.map((s) => [[[painted(6, h, w, s, 2), mat]], [[painted(3, h * 1.05, w * 1.15, s, 1, 0.12), mat]]]);
   add('sage', paint('sage', 0.95, 1.15, [90, 91]), [12, 40], true); add('creosote', paint('creosote', 1.6, 1.7, [92, 93]), [14, 48], true); add('chamise', paint('chamise', 1.8, 1.6, [94, 95]), [13, 46], true);
