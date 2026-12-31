@@ -7,6 +7,7 @@ import * as L from '../data/logistics.json';
 import * as J from './journey.js';
 import * as U from './supplies.js';
 import * as Gear from './gear.js';
+import { magicOf, stall, meet as meetMagic } from './magic.js';
 import { BED_TIMES } from './wake.js';
 import { morningHere, relieved } from './zero.js';
 import { shelterMenu } from './sheltershop.js';
@@ -429,7 +430,7 @@ export function createTrail(G) {
         ['⬅️ Back', () => lodging()]
       ]);
     }
-    const daysOff = (z) => { if (z) { st.zeroDays = (st.zeroDays || 0) + z; st.spent = st.parch = st.chill = 0; U.rest(st, 45 * z); } relieved(st); };
+    const daysOff = (z) => { if (z) { st.zeroDays = (st.zeroDays || 0) + z; st.spent = st.parch = st.chill = 0; U.rest(st, 45 * z); st.sick = st.tentWet = st.damp = st.hang = st.buzz = 0; st.fresh = 12 + 6 * Math.min(3, z); } relieved(st); };
     function stay(hostel, price) { howLong(hostel, price, (n, z) => bed(hostel, price, n, z)); }
     function bed(hostel, price, n, z) {
       if (!pay(price * n)) return lodging(n > 1 ? 'Not enough cash to stay that long.' : 'Not enough cash for a bed there.');
@@ -564,14 +565,7 @@ export function createTrail(G) {
       ['No, I will keep mine', () => { leave(e); done(); }]
     ]);
   }
-  function atMagic() {
-    const st = S();
-    ask('✨ Trail magic', '<p>A cooler by the trail, left by a stranger. “For thru-hikers. Take what you need. Happy trails!”</p>', [
-      ['Take a soda and a snack', () => { st.energy = Math.min(100, st.energy + 30); U.fill(st, 0.5); st.food = Math.max(st.food, Math.min(bagOf(), st.food + 0.5)); note('Trail magic: a cold soda out of a stranger’s cooler.'); done(['Cold soda', 'the best thing you have ever tasted']); }],
-      ['Sign the lid', () => { note(`Signed a trail magic cooler: “Thank you! ${you()}”`); done(['Signed', `“Thank you! ${you()}”`]); }],
-      ['Leave it for the next hiker', () => done()]
-    ]);
-  }
+  function atMagic(e) { meetMagic(magicOf(e), { st: S(), ask, done, note, you, bag: bagOf, pass: (h) => G.passTime(h), charge: () => G.field.plugIn() }); }
   function atFork(e) {
     const st = S(), leftRight = e.pick < 0.5, se = season();
     const poor = G.night() > 0.5 || G.fog() > 0.5 || G.rain() > 0.4 || st.energy < 35 || se.snow > 0.5;
@@ -669,7 +663,7 @@ const HANDLE = { water: atWater, town: atTown, hiker: atHiker, magic: atMagic, f
       o.position.set(x, groundH(x, z), z); o.rotation.y = Math.atan2(-fx, -fz) + turn; scene.add(o); g.push({ o, x, z, rx: -fz, rz: fx, fx, fz });
     };
     if (e.kind === 'hiker') { const h = C.HIKERS[Math.floor(e.pick * C.HIKERS.length)], p = hiker(h.id); p.group.userData.person = p; put(p.group, 0.75, 0, 0.25); }
-    if (e.kind === 'magic') put(cooler(), 1.3, 0, -0.35);
+    if (e.kind === 'magic') { const k = magicOf(e); put(cooler(), 1.3, 0, -0.35); if (k !== 'cooler') { put(stall(k), 1.9, k === 'soak' ? 1.5 : 1.35, 0); const w = hiker(40 + ['grill', 'soak', 'cookies', 'camper', 'fruit'].indexOf(k)); w.group.userData.person = w; put(w.group, 2.75, 1.2, 0); } }
     if (e.kind === 'fork') { const l = e.pick < 0.5; put(post(l ? 0xf4f2ea : 0x2b63c4), -1.05); put(post(l ? 0x2b63c4 : 0xf4f2ea), 1.05); }
     if (BIG[e.kind]) put(bigBeast(e.kind), e.kind === 'griz' ? 3.2 : 0.3, 0, e.kind === 'bear' ? 0.55 : 1.2);
     if (e.kind === 'snake') { const sn = snake(); sn.userData.snake.groundH = G.drawnH; put(sn, -1.15, 0, -0.4); G.rattle(true); }

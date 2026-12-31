@@ -103,7 +103,7 @@ export function makeMoments(X) {
     s.shoeMi = (s.shoeMi || 0) + miles; warnAt('shoe', s.shoeMi, 400, '👟 Your shoes are done', 'the tread is gone and the sides are blowing out. New ones at an outfitter, or by mail'); warnAt('shoe2', s.shoeMi, 520, '👟 Toe through the mesh', 'worn-out shoes blister your feet faster');
     s.smell = Math.min(100, (s.smell || 0) + miles * (G.rain() > 0.4 ? 0.3 : 0.85)); warnAt('smell', s.smell, 70, '🦨 You smell amazing', 'day hikers can tell you are coming before they see you');
     const d = md(), ele = D.eleAt(s.s), t = G.temp(), bugs = TRAIL.bugs(m, d) && t > 50 && G.rain() < 0.3 && (G.wind?.() || 0) < 0.75 ? 1 : 0;
-    if (bugs && !s.flies) G.toast('🦟 Mosquitoes', 'they found you. Keep moving, or put on every layer you own', 6); s.flies = bugs;
+    if (bugs && !s.flies && !s.gear?.bugs?.on) G.toast('🦟 Mosquitoes', 'they found you. Keep moving, or put on every layer you own', 6); s.flies = bugs && s.gear?.bugs?.on ? 0 : bugs;
     // thin air: the first days above 9,500 feet are hard work, and then your blood catches up
     if (ele > 2900) { const need = clamp((ele - 2900) / 1100, 0, 1) * (1 - clamp((s.high || 0) / 60, 0, 1)); s.high = Math.min(90, (s.high || 0) + miles); if (need > 0.12) { s.energy = Math.max(0, s.energy - miles * need * 3.2); warnAt('alt', need, 0.35, '🏔️ Thin air', 'short breath, a dull headache. Go slow and drink; it passes in a few days'); } } else s.high = Math.max(0, (s.high || 0) - miles * 0.25);
     // the hot part of a desert day

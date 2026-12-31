@@ -20,7 +20,7 @@ export const NOTES = ['Carried six liters. Needed four. Drank all six anyway.', 
 export const AUTHORS = ['Poodle Dog', 'Old Boots', 'Hummingbird', 'Dr. Socks', 'Meander', 'Pickles', 'Snail Mail', 'Mirage', 'Sweet Tea', 'Mountain Goat', 'Cache Money', 'Half Dome'];
 export const HYPNO = ['You are doing better than you think. Keep walking.', 'Look into the spiral... you feel an overwhelming urge to drink some water.', 'Whoever reads this: you have excellent socks.', 'Every mile is a free trance. Breathe out slowly.', 'Warning: this camp makes you sleep like a log. Side effects include pancakes.', 'Proud of you for being out here. Seriously.', 'When you read this, your pack gets 2 lb lighter. Results may vary.', 'The trail believes in you. So do I.', 'Coded half a game on a Steam Deck up here. Highly recommend.'];
 // [every how many miles, chance]; where(kind, mile) says whether they live there
-export const RATE = { hiker: [6.5, 0.75], magic: [31, 0.6], fork: [27, 0.5], bear: [33, 0.62], elk: [27, 0.6], goat: [19, 0.62] };
+export const RATE = { hiker: [6.5, 0.75], magic: [21, 0.6], fork: [27, 0.5], bear: [33, 0.62], elk: [27, 0.6], goat: [19, 0.62] };
 export const bearCountry = (m) => (m > 702 && m < 1110) || (m > 1290 && m < 1720) || (m > 1780 && m < 1860) || m > 2150;
 export const where = (kind, m, luck) => (kind === 'bear' ? bearCountry(m) || luck < 0.18 : kind === 'elk' ? (m > 1640 && m < 1715) || (m > 1790 && m < 1900) || (m > 2155 && m < 2420) : kind === 'goat' ? (m > 2272 && m < 2290) || (m > 2404 && m < 2466) || (m > 2505 && m < 2652) : kind === 'fork' ? m > 40 : true);
 export const SNAKES = [[3, 700], [1370, 1400], [1405, 1690], [1725, 1740], [2148, 2165]];       // rattlesnake country
