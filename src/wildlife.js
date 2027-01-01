@@ -19,7 +19,7 @@ export function makeWildlife({ scene, camera, groundH, wetAt, seen }) {
     for (let i = 0; i < n; i++) {
       const an = MAKE[kind](i, c), g = an.group, x = cx + (Math.random() - 0.5) * wide, z = cz + (Math.random() - 0.5) * wide; if (SPEED[an.info.kind]) [an.info.speed, an.info.alert] = SPEED[an.info.kind]; an.info.speed ||= 6; an.info.alert ||= 24;
       g.position.set(x, groundH(x, z), z); g.rotation.y = Math.random() * 6.28; scene.add(g);
-      herd.push({ g, an, ph: Math.random() * 6, state: 'graze', t: 1 + Math.random() * 4, yaw: g.rotation.y, v: 0, head: 0.9, fx: 0, fz: 0 });
+      herd.push({ bird: /turkey|grouse/.test(kind), g, an, ph: Math.random() * 6, state: 'graze', t: 1 + Math.random() * 4, yaw: g.rotation.y, v: 0, head: 0.9, fx: 0, fz: 0 });
     }
     kindNow = kind; reachNow = 85 * far + 25;
     age = 0;
