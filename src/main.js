@@ -2092,7 +2092,7 @@ function fktLine() {
 // the little bars at the bottom: how everything stands, before it is too late (owner's wish, 2026-12-29). [icon, name, number shown, how full 0-100, warn, alarm, up = a full bar is the bad one]
 function meters() {
   const real = S.mode !== 'peaceful', cap = U.cap(S) || 1, fed = clamp(100 - U.hunger(S) * 50, 0, 100), stove = Gear.has(S, 'stove') && S.gear.stove.v !== 'wood';
-  const L = [...(real ? [['⚡', 'Energy', S.energy, S.energy, 55, 30], ['🍽️', 'Fed', fed, fed, 50, 20], ['🥪', 'Food bag, pounds', S.food.toFixed(1), S.food / 8 * 100, 40, 19], ['💧', 'Water, liters', S.water.toFixed(1), S.water / cap * 100, 45, 23], ['🦶', 'Feet', 100 - S.blisters, 100 - S.blisters, 75, 55]] : []),
+  const L = [...(real ? [['⚡', 'Energy', S.energy, S.energy, 55, 30], ['🍽️', 'Fed', fed, fed, 50, 20], ['🥪', `Food bag, ${unit('lb') === 'kg' ? 'kilograms' : 'pounds'}`, (S.food * per('lb')).toFixed(1), S.food / 8 * 100, 40, 19], ['💧', 'Water, liters', S.water.toFixed(1), S.water / cap * 100, 45, 23], ['🦶', 'Feet', 100 - S.blisters, 100 - S.blisters, 75, 55]] : []),
     ['🚻', 'Bladder', S.pee, S.pee, 60, 85, 1], ['💩', 'Bowels', S.poo, S.poo, 55, 85, 1],
     ...(real && Gear.has(S, 'phone') ? [['📱', 'Phone battery', S.batt, S.batt, 40, 20]] : []), ...(real && stove ? [['🔥', 'Stove fuel', S.fuel, S.fuel, 35, 15]] : [])];
   const txt = (v) => (typeof v === 'string' ? v : String(Math.round(v)));
