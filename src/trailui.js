@@ -35,6 +35,7 @@ import { clamp, PREVIEW, KEYX, KEY, BACKEND } from './util.js';
 import { TOWNS, PRICE } from './trail/towns.js';
 import { fktLook } from './people/looks.js';
 import { makeRoads } from './roads.js';
+import { BRIDGES } from './bridges.js';
 import ROADX from '../data/roads.json';
 import FEAT from '../data/features.json';
 import { meetWild } from './wildmeet.js';
@@ -55,6 +56,11 @@ const SKIP_CALM = new Set([...Object.keys(BIG), 'fork', 'snake']);
 const STANDOFF = { town: 11, hiker: 3.2, magic: 3.4, fork: 4.5, bear: 12, elk: 17, goat: 9, moose: 17, griz: 26, bison: 22, piece: 8, snake: 2.9, forage: 2.6, crew: 5 };
 
 const TEST_NAMES_OFF = /[?&#]test\b/.test(location.href) && !/[?&]names\b/.test(location.search);      // the test page may start without one
+// a town whose road is reached at a bridge: the stop, and the road, belong to its nearer end. In the middle of it the road was laid down into the river (Belden, PCT-14)
+function offBridge(m) {
+  const on = (q, more) => BRIDGES.find((b) => !b.walk && b.len > 12 && Math.abs(b.m - q) * 1609.344 < b.len / 2 + more), b = on(m, 6); if (!b) return m;
+  const d = (b.len / 2 + 14) / 1609.344, L = [b.m - d, b.m + d].sort((x, y) => Math.abs(x - m) - Math.abs(y - m)); return L.find((q) => !on(q, 8)) ?? L[0];
+}
 export function createTrail(G) {
   const { D, scene } = G, MI = D.MI, TOTAL = D.META.total;
   const towns = L.towns.map(([m, name, level]) => ({ kind: 'town', m, name, level }));
@@ -62,7 +68,7 @@ export function createTrail(G) {
   const water = L.water, used = new Set(water.map((w) => w[3]).filter((i) => i >= 0)), mapped = (c) => (c ? { order: c[2], head: c[3], bridge: c[4], big: c[2] > 4, code: c[5] } : {});
   const brooks = FEAT.creeks.map((c, i) => (used.has(i) ? null : { kind: 'water', m: c[0], name: c[1], src: 'brook', flow: c[5], s: c[0] * MI, ...mapped(c) })).filter(Boolean);
   const points = [...towns, ...water.map(([m, name, src, k, flow, off]) => ({ kind: 'water', m, name, src, flow, off, ...mapped(FEAT.creeks[k]) })), ...C.encounters(TOTAL), ...wild(TOTAL), ...MOMENTS.map((p) => ({ ...p, pick: 0.2 + 0.6 * (p.m % 1) }))]
-    .map((e) => Object.assign(e, { s: e.m * MI })).sort((a, b) => a.s - b.s);
+    .map((e) => Object.assign(e, { s: (e.kind === 'town' && !TOWNS[e.m]?.path ? offBridge(e.m) : e.m) * MI })).sort((a, b) => a.s - b.s);
   for (let i = points.length - 1; i > 0; i--) { const e = points[i]; if (['hiker', 'magic', 'fork', 'snake', 'forage', 'crew', ...Object.keys(BIG)].includes(e.kind) && points.some((q) => (q.kind === 'town' || q.kind === 'piece') && Math.abs(q.s - e.s) < 70)) points.splice(i, 1); }      // nothing else happens right at a stop
   // every road and forest road the trail really crosses (Overture Maps x the official line). Freeways and railways run over or under the path, so they are not drawn as crossings.
   const stops = points.filter((e) => e.kind === 'town').map((e) => e.m), HW = (n) => (/^\d+$/.test(n) ? 'Highway ' + n : /^FR ?\d|^NF-?\d|^\d+[A-Z]\d+/.test(n) ? 'Forest Road ' + n.replace(/^(FR|NF)[ -]?/, '') : n);
