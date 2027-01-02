@@ -799,5 +799,5 @@ const HANDLE = { water: atWater, town: atTown, hiker: atHiker, magic: atMagic, f
     sacts = { csv: () => download(`${TRAIL.short} itinerary.csv`, 'text/csv', toCSV(days)), same: () => { S().plan = null; G.save(); planner(); }, close: closeSheet };
   }
 
-  return { dry: (e) => !calm() && !runs(e), sections, dixie, roadHere, runs, tapWild, meet, townHere, waterHere, openWater: (e, walking) => atWater(e, true, walking), depotOf: (e) => roads.depotOf(e), shoulder: (q, fx, fz) => roads.shoulder(q, fx, fz), fest, moments, tapTown, openTown, next, fire, tick, refresh, reset, turn, focus, setup, packSheet, logbook, journal, planner, snapshot, selfie: (t) => selfie(t), note, ahead: ahead2, day, date, temp, season, sun, prog, dir, points, water, ask, done };
+  return { roads, dry: (e) => !calm() && !runs(e), sections, dixie, roadHere, runs, tapWild, meet, townHere, waterHere, openWater: (e, walking) => atWater(e, true, walking), depotOf: (e) => roads.depotOf(e), shoulder: (q, fx, fz) => roads.shoulder(q, fx, fz), fest, moments, tapTown, openTown, next, fire, tick, refresh, reset, turn, focus, setup, packSheet, logbook, journal, planner, snapshot, selfie: (t) => selfie(t), note, ahead: ahead2, day, date, temp, season, sun, prog, dir, points, water, ask, done };
 }

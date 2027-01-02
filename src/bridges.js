@@ -2,6 +2,7 @@
 // Built about 230 m ahead, removed after you pass. type 12 with a road deck (deck 2) is modelled in src/trail/ (the Bridge of the Gods: gods.js).
 import * as THREE from 'three';
 import FEAT from '../data/features.json';
+import ROADX from '../data/roads.json';
 import { pads, nearest } from './world.js';
 import { Kit, mats } from './build.js';
 import { rng } from './util.js';
@@ -10,7 +11,9 @@ import { waterK } from './land.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export const BRIDGES = []; for (const [m, name, len, wide, make, rails, type, deck, over] of FEAT.bridges) { const l = BRIDGES[BRIDGES.length - 1]; const b = { m, name, len, wide, make, rails, type, deck, over }; if (l && (m - l.m) * 1609 < 5) { if (len > l.len) BRIDGES[BRIDGES.length - 1] = b; continue; } BRIDGES.push(b); }
 // boardwalks: the same decks, low over the ground, in pieces of about 36 m
-for (const [a, b, k] of FEAT.tread) if (k === 3 && (b - a) * 1609.344 > 5) { const L = (b - a) * 1609.344, n = Math.ceil(L / 36); for (let i = 0; i < n; i++) { const m = a + (b - a) * (i + 0.5) / n; if (!BRIDGES.some((q) => !q.walk && Math.abs(q.m - m) * 1609 < q.len / 2 + 3)) BRIDGES.push({ m, name: '', len: L / n + 0.05, wide: L > 100 ? 1.35 : 0.8, make: 3, rails: 0, type: 3, deck: 4, over: 5, walk: true }); } }
+// a road goes through a boardwalk, not under it: the boards end a step from the asphalt on either side (AT-50)
+const LAID = FEAT.tread.flatMap(([a, b, k]) => { if (k !== 3) return [[a, b, k]]; const out = []; let from = a; for (const [m, , c, , over] of ROADX) { if (m <= a || m >= b || over || c === 'rail' || c === 'motorway') continue; const g = (c === 'secondary' || c === 'primary' || c === 'trunk' ? 6.5 : c === 'service' || c === 'track' ? 3.6 : 5.2) / 1609.344; if (m - g > from) out.push([from, m - g, k]); from = Math.max(from, m + g); } if (from < b) out.push([from, b, k]); return out; });
+for (const [a, b, k] of LAID) if (k === 3 && (b - a) * 1609.344 > 5) { const L = (b - a) * 1609.344, n = Math.ceil(L / 36); for (let i = 0; i < n; i++) { const m = a + (b - a) * (i + 0.5) / n; if (!BRIDGES.some((q) => !q.walk && Math.abs(q.m - m) * 1609 < q.len / 2 + 3)) BRIDGES.push({ m, name: '', len: L / n + 0.05, wide: L > 100 ? 1.35 : 0.8, make: 3, rails: 0, type: 3, deck: 4, over: 5, walk: true }); } }
 // what the tread is made of where it is not earth or rock: 1 asphalt 2 gravel 3 boardwalk (0 = the forest floor)
 export function treadAt(mi) { const T = FEAT.tread; let a = 0, b = T.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (T[c][0] <= mi) a = c; else b = c - 1; } for (let i = a; i >= Math.max(0, a - 2); i--) if (T[i] && mi >= T[i][0] && mi <= T[i][1]) return T[i][2]; return 0; }
 
