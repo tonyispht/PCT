@@ -193,9 +193,11 @@ function climb(fps) {
   if (!cfg.autoQ) return; perf.good = fps >= 55 && resK > 0.98 ? (perf.good || 0) + 1 : 0; if (perf.good !== 14) return;
   const up = QORDER[QORDER.indexOf(cfg.quality) - 1]; if (!up || up === 'ultra' || (cfg.tooMuch?.q === up && Date.now() - cfg.tooMuch.t < 6048e5)) return; cfg.nextQ = up; save();
 }
+const fpsAll = { n: 0, t: 0 }, fpsAvg = () => (fpsAll.t > 20 ? Math.round(fpsAll.n / fpsAll.t) : 0);
 function watchPerf(dt) {
   perf.since += dt;
   const ultraFixed = cfg.quality === 'ultra' && !cfg.autoQ, auto = cfg.autoQ, tip = cfg.autoQ && cfg.quality === 'high' && !tipSeen();
+  if (!TRAILER && started && mode === 'hike' && !document.hidden && dt < 1.5) { fpsAll.n++; fpsAll.t += dt; }      // the average of this visit, for the owner's dashboard (every player, also with Auto off)
   if (TEST || TRAILER || !started || mode !== 'hike' || document.hidden || !(auto || ultraFixed)) { perf.n = perf.sum = 0; perf.f = []; return; }
   if (perf.grace > 0) { perf.grace -= dt; perf.n = perf.sum = 0; perf.f = []; return; }
   perf.n++; perf.sum += dt; (perf.f ||= []).push(dt);
@@ -1581,7 +1583,7 @@ const MARK_STATES = true;
 const tracked = () => {
   const mi = D.MI, f1 = (v) => Math.round((v || 0) * 10) / 10;
   return { hiked: f1(S.hiked / mi), up: Math.round((S.up || 0) * 3.28084), down: Math.round((S.down || 0) * 3.28084), nights: S.nights || 0, meals: S.meals || 0, shelters: S.visited.length, falls: S.falls || 0, hospital: S.collapses || 0, drinks: Math.round(S.drinks || 0), noRush: S.noRush || 0, privies: S.privies || 0, catholes: S.catholes || 0, offMi: f1((S.offMi || 0) / mi), yellow: f1(S.yellow), aqua: f1(S.aqua), walkH: f1(S.walkSec / 3600),
-    pos: f1(S.s / mi), sec: secOf(S) ? 1 : 0, selfies: S.selfies || 0, tunes: S.tunes || 0, noro: S.noroN || 0, zero: S.zeroDays || 0, raids: S.raids || 0, hangs: S.hangs || 0, ...weightStats(S) };
+    pos: f1(S.s / mi), sec: secOf(S) ? 1 : 0, selfies: S.selfies || 0, tunes: S.tunes || 0, noro: S.noroN || 0, zero: S.zeroDays || 0, raids: S.raids || 0, hangs: S.hangs || 0, ...weightStats(S), ...(fpsAvg() ? { fps: fpsAvg() } : {}) };
 };
 function boardSnapshot() {
   if (!started || (TEST && !window.__boardTest) || TRAILER || !S.name || S.hiked < 30 || S.fest || S.visit) return null;     // (a visit to Trail Days is not progress)
@@ -1778,12 +1780,14 @@ function speedLook(dt, third) {
 // put somebody who cannot fly back on the path
 function backToPath() { farOut = 0; noRoam(); D.pathPos(S.s, P); heading = dirAt(S.s); yawOff = 0; playerYaw = null; rebase(); warm(); }
 // where the trail follows a road you walk on its left shoulder, facing the cars, not down the middle (AT-24). laneK: metres to the left of the path; it comes and goes at a walk
-let laneK = 0, laneD = 1;
+let laneK = 0, laneD = 1, laneRd = false;
 // on a boardwalk there is just room for two: you step to the right for somebody who comes towards you, to the left for somebody who passes you (AT-51)
 function makeWay() { if (D.lane(S.s, 2) > 1.2) return 0; const w = passers?.live.find((q) => Math.abs(q.s - S.s) * D.stretchAt(S.s) < 7), r = D.lane(S.s, 0.45); return w ? (w.dir === dir() ? r : -r) : 0; }
+const alongRoad = () => { const a = dirAt(S.s); return trail.along(D.pathPos(S.s, {}), -Math.sin(a), -Math.cos(a)); };      // 👀 is for crossings, not for a road walk
 function keepLeft(dt) {
-  if (dir() !== laneD) { laneD = dir(); laneK = -laneK; } if (roam || farOut || fall) { laneK = 0; return; }
-  const a = dirAt(S.s), fx = -Math.sin(a), fz = -Math.cos(a), want = started && !trailerOn ? trail.shoulder(P, fx, fz) || makeWay() : 0, q = Math.max(1.3, walking ? curSpeed * 0.8 : 0) * dt; laneK += clamp(want - laneK, -q, q); if (Math.abs(laneK) < 0.02) return;
+  if (dir() !== laneD) { laneD = dir(); laneK = -laneK; } if (roam || farOut || fall) { laneK = 0; laneRd = false; return; }
+  const a = dirAt(S.s), fx = -Math.sin(a), fz = -Math.cos(a), sh = started && !trailerOn ? trail.shoulder(P, fx, fz) : 0, want = (sh && (laneRd = true), started && !trailerOn ? sh || makeWay() : 0), q = (laneRd ? (walking ? curSpeed * 0.4 : 0) : Math.max(1.3, walking ? curSpeed * 0.8 : 0)) * dt; laneK += clamp(want - laneK, -q, q); if (!sh && Math.abs(want - laneK) < 0.02) laneRd = false;      // to the shoulder and back at a slant while you walk, never standing: you were slid sideways across the road, faster than you walked, after coming back to the trail (owner, 2027-01-02)
+  if (Math.abs(laneK) < 0.02) return;
   const y = groundH(P.x, P.z); P.x += fz * laneK; P.z -= fx * laneK; P.y += groundH(P.x, P.z) - y;
 }
 // a pond or lake the map draws but the water list does not know: you can stand in it, so you can drink from it (PCT-13)
@@ -2101,7 +2105,7 @@ function meters() {
 const lampBtn = lampButton({ state: () => field.lampState(), press: () => field.lampPress() });
 function hud() {
   settleBody(); lampBtn.paint();
-  $('steer').style.visibility = mode === 'hike' && started ? '' : 'hidden'; $('roadBtn').classList.toggle('hidden', !(mode === 'hike' && started && !flight.air && !watchNow() && trail.roadHere())); $('waterBtn').classList.toggle('hidden', !breaks.passing(waterNow())); $('lunchBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !swimOn && wade.depth <= 0.12)); $('tentBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !clean && !swimOn)); $('birdGo').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !clean && (isDonor() || isOwner()))); hikers?.paintQuick($('lastBeast'), mode === 'hike' && started); $('jumpBtn').classList.toggle('hidden', !(mode === 'hike' && started && wade.depth > 0.06 && !beastNow())); $('bathBtn').style.visibility = beastNow() || watchNow() ? 'hidden' : ''; $('townBtn').classList.toggle('hidden', !(mode === 'hike' && started && !roam && !beastNow() && trail.townHere()));
+  $('steer').style.visibility = mode === 'hike' && started ? '' : 'hidden'; $('roadBtn').classList.toggle('hidden', !(mode === 'hike' && started && !flight.air && !watchNow() && trail.roadHere() && !alongRoad())); $('waterBtn').classList.toggle('hidden', !breaks.passing(waterNow())); $('lunchBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !swimOn && wade.depth <= 0.12)); $('tentBtn').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !clean && !swimOn)); $('birdGo').classList.toggle('hidden', !(mode === 'hike' && started && !beastNow() && !watchNow() && !clean && (isDonor() || isOwner()))); hikers?.paintQuick($('lastBeast'), mode === 'hike' && started); $('jumpBtn').classList.toggle('hidden', !(mode === 'hike' && started && wade.depth > 0.06 && !beastNow())); $('bathBtn').style.visibility = beastNow() || watchNow() ? 'hidden' : ''; $('townBtn').classList.toggle('hidden', !(mode === 'hike' && started && !roam && !beastNow() && trail.townHere()));
   trail.refresh();
   const m = mile(), d = dir(), ft = Math.round(D.eleAt(S.s) * 3.28084), g = D.gradeAt(S.s) * d * 100;
   const total = goalOf(S, D.META.total), prog = Math.min(total, trail.prog()), [lo0] = boundsOf(S, total), toEnd = sect.left(mile(), dir());
